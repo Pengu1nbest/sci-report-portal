@@ -24,6 +24,8 @@ const RATINGS_SHEET = '評分紀錄';
 const REFLECTIONS_SHEET = '期末心得';
 const REFLECTION_SETTINGS_SHEET = '心得設定';
 const REFLECTION_REMINDERS_SHEET = '心得提醒排程';
+const ISSUES_SHEET = '問題回報';
+const ISSUE_HEADERS = ['回報ID', '回報者學號', '回報者姓名', '問題標題', '問題內容', '附圖連結', '狀態', '回報時間'];
 const REFLECTION_REMINDER_HEADERS = ['學號', '姓名', '信箱', '下次寄信時間', '頻率', '狀態', '建立時間'];
 const MAX_UPLOAD_MB = 30;
 
@@ -175,12 +177,33 @@ function readPortalData() {
     }
   }
 
+  const issues = [];
+  const isSheet = ss.getSheetByName(ISSUES_SHEET);
+  if (isSheet) {
+    const isv = isSheet.getDataRange().getDisplayValues();
+    for (let i = 1; i < isv.length; i++) {
+      const r = isv[i];
+      if (!r[0]) continue;
+      issues.push({
+        id: String(r[0]).trim(),
+        userId: String(r[1] || '').trim(),
+        userName: String(r[2] || '').trim(),
+        title: String(r[3] || ''),
+        content: String(r[4] || ''),
+        imageUrl: String(r[5] || ''),
+        status: String(r[6] || 'open').trim(),
+        createdAt: String(r[7] || '')
+      });
+    }
+  }
+
   return {
     initialized: Boolean(gSheet && rSheet),
     groups: groups,
     ratings: ratings,
     reflections: reflections,
-    reflectionSettings: reflectionSettings
+    reflectionSettings: reflectionSettings,
+    issues: issues
   };
 }
 
@@ -492,6 +515,55 @@ function doPost(e) {
         userName + ' 同學您好：\n\n提醒您尚未完成「科技文選」期末課程心得的撰寫與繳交。\n\n・繳交截止時間：' + deadlineText + '\n・入口網站：https://pengu1nbest.github.io/sci-report-portal/\n\n請於截止時間前登入網站並進入「期末心得」分頁完成填寫與繳交！'
       );
       return jsonResponse({ success: true, sent: true });
+    }
+
+    // ---------- 網站問題回報 ----------
+    if (action === 'submitIssueReport') {
+      const userId = String(payload.userId || '').trim();
+      const userName = String(payload.userName || '').trim();
+      const title = String(payload.title || '').trim();
+      const content = String(payload.content || '').trim();
+      if (!title || !content) throw new Error('問題標題與內容皆為必填');
+
+      let imageUrl = '';
+      if (payload.imageBase64) {
+        const bytes = Utilities.base64Decode(String(payload.imageBase64));
+        if (bytes.length > 10 * 1024 * 1024) throw new Error('附圖大小不可超過 10 MB');
+        const root = DriveApp.getFolderById(UPLOAD_FOLDER_ID);
+        const it = root.getFoldersByName('問題回報附圖');
+        const folder = it.hasNext() ? it.next() : root.createFolder('問題回報附圖');
+        const blob = Utilities.newBlob(bytes, payload.imageMimeType || 'image/png', payload.imageName || ('issue_' + Date.now() + '.png'));
+        const driveFile = folder.createFile(blob);
+        try {
+          driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        } catch (e) {}
+        imageUrl = driveFile.getUrl();
+      }
+
+      const id = 'iss_' + Date.now();
+      const nowIso = new Date().toISOString();
+      withLock(() => {
+        const sheet = getOrCreateSheet(ISSUES_SHEET, ISSUE_HEADERS);
+        sheet.appendRow([id, userId, userName, title, content, imageUrl, 'open', nowIso]);
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
+    // ---------- 開發者更新問題回報狀態 ----------
+    if (action === 'updateIssueStatus') {
+      const id = String(payload.id || '').trim();
+      const status = payload.status === 'resolved' ? 'resolved' : 'open';
+      withLock(() => {
+        const sheet = getOrCreateSheet(ISSUES_SHEET, ISSUE_HEADERS);
+        const values = sheet.getDataRange().getValues();
+        for (let i = 1; i < values.length; i++) {
+          if (String(values[i][0] || '').trim() === id) {
+            sheet.getRange(i + 1, 7).setValue(status);
+            return;
+          }
+        }
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
     }
 
     // ---------- 期末心得：管理員更新開放設定 ----------

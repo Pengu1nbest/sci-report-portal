@@ -7,6 +7,7 @@ const state = {
   accounts: [],
   ratings: [],
   reflections: [],
+  issues: [],
   reflectionSettings: { publicOpen: true, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00', updatedAt: '' },
   extraStudents: [],
   classStats: {},
@@ -109,6 +110,7 @@ function mergeCloudPortalIntoDb(db, portal) {
   }
   db.ratings = Array.isArray(portal.ratings) ? portal.ratings : db.ratings || [];
   if (Array.isArray(portal.reflections)) db.reflections = portal.reflections;
+  if (Array.isArray(portal.issues)) db.issues = portal.issues;
   if (portal.reflectionSettings) db.reflectionSettings = portal.reflectionSettings;
   return db;
 }
@@ -126,6 +128,7 @@ function applyCloudPortalToState(portal) {
   });
   if (Array.isArray(portal.ratings)) state.ratings = portal.ratings;
   if (Array.isArray(portal.reflections)) state.reflections = portal.reflections;
+  if (Array.isArray(portal.issues)) state.issues = portal.issues;
   if (portal.reflectionSettings) state.reflectionSettings = portal.reflectionSettings;
   saveStaticDb();
 }
@@ -337,6 +340,7 @@ function hydrateStaticState(db) {
   state.criteria = db.criteria || [];
   state.extraStudents = db.extraStudents || [];
   if (Array.isArray(db.reflections)) state.reflections = db.reflections;
+  if (Array.isArray(db.issues)) state.issues = db.issues;
   if (db.reflectionSettings) state.reflectionSettings = db.reflectionSettings;
   state.ratings = (db.ratings || []).map((r, i) => ({
     ...r,
@@ -434,6 +438,7 @@ function saveStaticDb() {
     extraStudents: state.extraStudents || [],
     ratings: state.ratings,
     reflections: state.reflections || [],
+    issues: state.issues || [],
     reflectionSettings: state.reflectionSettings
   };
   localStorage.setItem('sci_portal_static_db', JSON.stringify(rawDb));
@@ -558,6 +563,25 @@ function updateUserTopbar() {
     if (loginGate) loginGate.classList.add('hidden');
     if (portalMain) portalMain.classList.remove('hidden');
     if (syncBtn) syncBtn.classList.remove('hidden');
+    const reportBtn = document.getElementById('btn-report-issue');
+    if (reportBtn) reportBtn.classList.remove('hidden');
+    const devBtn = document.getElementById('btn-view-issues');
+    const drawerDevBtn = document.getElementById('drawer-btn-view-issues');
+    const isDev = String(state.user.id || '').trim() === '25101114';
+    if (devBtn) {
+      if (isDev) {
+        devBtn.classList.remove('hidden');
+        const openCount = (state.issues || []).filter(x => x.status !== 'resolved').length;
+        const badgeEl = document.getElementById('dev-issues-badge');
+        if (badgeEl) badgeEl.textContent = String(openCount);
+      } else {
+        devBtn.classList.add('hidden');
+      }
+    }
+    if (drawerDevBtn) {
+      if (isDev) drawerDevBtn.classList.remove('hidden');
+      else drawerDevBtn.classList.add('hidden');
+    }
     const menuBtnShow = document.getElementById('btn-mobile-menu');
     if (menuBtnShow) menuBtnShow.classList.remove('hidden');
 
@@ -614,6 +638,10 @@ function updateUserTopbar() {
     if (loginGate) loginGate.classList.remove('hidden');
     if (portalMain) portalMain.classList.add('hidden');
     if (syncBtn) syncBtn.classList.add('hidden');
+    const reportBtnHide = document.getElementById('btn-report-issue');
+    if (reportBtnHide) reportBtnHide.classList.add('hidden');
+    const devBtnHide = document.getElementById('btn-view-issues');
+    if (devBtnHide) devBtnHide.classList.add('hidden');
     const menuBtnHide = document.getElementById('btn-mobile-menu');
     if (menuBtnHide) menuBtnHide.classList.add('hidden');
     if (typeof closeMobileMenu === 'function' && document.getElementById('mobile-drawer')) closeMobileMenu();
@@ -3890,6 +3918,183 @@ document.addEventListener('DOMContentLoaded', () => {
       } finally {
         confirmGradeBtn.disabled = false;
         confirmGradeBtn.textContent = '確認送出';
+      }
+    });
+  }
+});
+
+// ==================== ISSUE REPORTING & DEVELOPER VIEWER + REFLECTION REMINDER BUTTON ====================
+function isSiteDeveloper() {
+  return Boolean(state.user && String(state.user.id || '').trim() === '25101114');
+}
+
+function openReflectionReminderManual() {
+  if (!state.user) return;
+  const cfgRem = state.reflectionSettings || {};
+  const dlMs = Date.parse(cfgRem.deadlineIso || '2027-01-08T23:59:59+08:00');
+  const remainMs = isNaN(dlMs) ? 86400000 * 10 : dlMs - Date.now();
+  if (remainMs < 3600000) {
+    showToast('距離截止時間已不足 1 小時，無法設定寄信提醒。', 'info');
+    return;
+  }
+  const emailWrap = document.getElementById('ref-remind-email-wrap');
+  const btnLaterEl = document.getElementById('btn-ref-remind-later');
+  const chk = document.getElementById('ref-remind-send-email');
+  const opts = document.getElementById('ref-remind-options');
+  if (emailWrap) emailWrap.classList.remove('hidden');
+  if (btnLaterEl) btnLaterEl.classList.remove('hidden');
+  if (chk) chk.checked = true;
+  if (opts) opts.classList.remove('hidden');
+  const emailHint = document.getElementById('ref-remind-email-hint');
+  if (emailHint && state.user.email) emailHint.textContent = `將寄送至：${state.user.email}`;
+  if (typeof configureCustomReminderPresets === 'function') configureCustomReminderPresets(remainMs);
+  openModal('modal-reflection-reminder');
+}
+
+function renderDevIssuesList() {
+  const container = document.getElementById('dev-issues-list');
+  const sub = document.getElementById('dev-issues-subtitle');
+  if (!container || !isSiteDeveloper()) return;
+  const list = [...(state.issues || [])].reverse();
+  const openCount = list.filter(x => x.status !== 'resolved').length;
+  if (sub) sub.textContent = `共 ${list.length} 筆回報（待處理 ${openCount} 筆）`;
+  const badgeEl = document.getElementById('dev-issues-badge');
+  if (badgeEl) badgeEl.textContent = String(openCount);
+
+  container.innerHTML = list.length
+    ? list
+        .map(item => {
+          const isResolved = item.status === 'resolved';
+          return `
+            <div class="reflection-item-card ${isResolved ? 'is-graded-pass' : 'is-graded-fail'}" style="cursor:default; margin-bottom:12px;">
+              <div class="reflection-item-head">
+                <div>
+                  <strong style="font-size:15px;">${escapeHtml(item.title)}</strong>
+                  <div class="field-hint">${escapeHtml(item.userName)} (${escapeHtml(item.userId)}) · ${item.createdAt ? new Date(item.createdAt).toLocaleString('zh-TW') : ''}</div>
+                </div>
+                <span class="reflection-status-pill ${isResolved ? 'is-submitted' : 'is-draft'}">${isResolved ? '✓ 已修復' : '待處理'}</span>
+              </div>
+              <div class="reflection-item-content">${escapeHtml(item.content)}</div>
+              ${item.imageUrl ? `<div style="margin-top:8px;"><a href="${escapeAttr(item.imageUrl)}" target="_blank" rel="noopener" class="ext-link">🖼️ 開啟使用者附圖 ↗</a></div>` : ''}
+              <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+                <button type="button" class="btn ${isResolved ? 'btn-outline' : 'btn-primary'} btn-sm" onclick="toggleIssueStatus('${escapeAttr(item.id)}', '${isResolved ? 'open' : 'resolved'}')">
+                  ${isResolved ? '標記為待處理' : '✓ 標記為已修復'}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : '<p class="score-empty" style="text-align:center; padding:24px;">目前沒有任何使用者問題回報 🎉</p>';
+}
+
+window.toggleIssueStatus = async function (id, nextStatus) {
+  if (!isSiteDeveloper()) return;
+  try {
+    await portalCloudRequest({ action: 'updateIssueStatus', id, status: nextStatus });
+    renderDevIssuesList();
+    showToast(nextStatus === 'resolved' ? '已標記為已修復' : '已重新標記為待處理', 'success');
+  } catch (err) {
+    showToast('更新狀態失敗：' + friendlyCloudError(err), 'error');
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Reflection page manual reminder button
+  const btnOpenRem = document.getElementById('btn-open-reflection-reminder');
+  if (btnOpenRem) btnOpenRem.addEventListener('click', openReflectionReminderManual);
+
+  // Open report issue modal (desktop + mobile drawer)
+  const openReport = () => {
+    const form = document.getElementById('form-report-issue');
+    if (form) form.reset();
+    const prevWrap = document.getElementById('issue-image-preview-wrap');
+    if (prevWrap) prevWrap.classList.add('hidden');
+    openModal('modal-report-issue');
+  };
+  document.getElementById('btn-report-issue')?.addEventListener('click', openReport);
+  document.getElementById('drawer-btn-report-issue')?.addEventListener('click', () => {
+    closeMobileMenu();
+    openReport();
+  });
+
+  // Open developer issues modal (desktop + mobile drawer)
+  const openDevIssues = () => {
+    if (!isSiteDeveloper()) return;
+    renderDevIssuesList();
+    openModal('modal-dev-issues');
+  };
+  document.getElementById('btn-view-issues')?.addEventListener('click', openDevIssues);
+  document.getElementById('drawer-btn-view-issues')?.addEventListener('click', () => {
+    closeMobileMenu();
+    openDevIssues();
+  });
+
+  // Image preview on file select
+  const imgInput = document.getElementById('issue-image');
+  if (imgInput) {
+    imgInput.addEventListener('change', () => {
+      const f = imgInput.files && imgInput.files[0];
+      const prevWrap = document.getElementById('issue-image-preview-wrap');
+      const prevImg = document.getElementById('issue-image-preview');
+      if (f && prevWrap && prevImg) {
+        if (f.size > 10 * 1024 * 1024) {
+          showToast('附圖大小不可超過 10 MB', 'error');
+          imgInput.value = '';
+          prevWrap.classList.add('hidden');
+          return;
+        }
+        prevImg.src = URL.createObjectURL(f);
+        prevWrap.classList.remove('hidden');
+      } else if (prevWrap) {
+        prevWrap.classList.add('hidden');
+      }
+    });
+  }
+
+  // Submit issue report
+  const formIssue = document.getElementById('form-report-issue');
+  if (formIssue) {
+    formIssue.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!state.user) return;
+      const title = document.getElementById('issue-title').value.trim();
+      const content = document.getElementById('issue-content').value.trim();
+      if (!title || !content) {
+        showToast('請填寫問題標題與內容', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-submit-issue');
+      btn.disabled = true;
+      btn.textContent = '送出中...';
+      try {
+        let imageBase64 = '';
+        let imageName = '';
+        let imageMimeType = '';
+        const f = imgInput && imgInput.files && imgInput.files[0];
+        if (f) {
+          imageBase64 = await fileToBase64(f);
+          imageName = f.name;
+          imageMimeType = f.type || 'image/png';
+        }
+        await portalCloudRequest({
+          action: 'submitIssueReport',
+          userId: state.user.id,
+          userName: state.user.name,
+          title,
+          content,
+          imageBase64,
+          imageName,
+          imageMimeType
+        });
+        closeModal('modal-report-issue');
+        updateUserTopbar();
+        showToast('已成功送出問題回報，感謝您的回饋！', 'success');
+      } catch (err) {
+        showToast('回報送出失敗：' + friendlyCloudError(err), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '送出回報';
       }
     });
   }

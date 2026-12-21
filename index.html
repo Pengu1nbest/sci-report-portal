@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221q" />
+  <link rel="stylesheet" href="./styles.css?v=20261221r" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -38,6 +38,12 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btn-report-issue" class="btn btn-outline btn-sm hidden" type="button" title="回報網站使用問題或建議">
+          🐛 回報問題
+        </button>
+        <button id="btn-view-issues" class="btn btn-outline btn-sm hidden" type="button" title="開發者專用：查看使用者回報的網站問題" style="border-color:#f59e0b; color:#b45309; background:#fffbeb;">
+          🛠️ 問題回報 <span id="dev-issues-badge" class="tab-badge" style="background:#ef4444; margin-left:4px;">0</span>
+        </button>
         <button id="btn-sync-google" class="btn btn-outline btn-sm" title="立即將網站名單、評分與題目同步回 Google 試算表總表">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
@@ -558,6 +564,7 @@
           <div class="reflection-header-badges">
             <span class="reflection-status-pill" id="reflection-status-pill">尚未填寫</span>
             <span class="reflection-deadline-pill" id="reflection-deadline-pill">截止：2027/1/8 23:59</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-open-reflection-reminder">🔔 調整寄信提醒</button>
           </div>
         </div>
 
@@ -1065,6 +1072,56 @@
     </div>
   </div>
 
+  <!-- Report Website Issue Modal -->
+  <div id="modal-report-issue" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-issue-title">
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="report-issue-title">🐛 回報網站問題</h2>
+          <p class="modal-subtitle">遇到畫面異常、操作問題或有建議，請在此填寫回報給網站開發者</p>
+        </div>
+        <button class="modal-close" data-close-modal="modal-report-issue" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-report-issue" class="form-stack">
+          <div class="form-group">
+            <label for="issue-title">問題標題 <span style="color:#ef4444;">*</span></label>
+            <input type="text" id="issue-title" required placeholder="例如：手機版送出按鈕沒有反應" />
+          </div>
+          <div class="form-group">
+            <label for="issue-content">問題內容說明 <span style="color:#ef4444;">*</span></label>
+            <textarea id="issue-content" rows="4" required placeholder="請詳細描述發生的頁面、操作步驟與畫面狀況..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="issue-image">附加截圖／圖片（選填，最大 10MB）</label>
+            <input type="file" id="issue-image" accept="image/*" />
+            <div id="issue-image-preview-wrap" class="hidden" style="margin-top:8px;">
+              <img id="issue-image-preview" alt="附圖預覽" style="max-width:100%; max-height:180px; border-radius:8px; border:1px solid var(--border-color);" />
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:8px;">
+            <button type="button" class="btn btn-outline" data-close-modal="modal-report-issue">取消</button>
+            <button type="submit" class="btn btn-primary" id="btn-submit-issue">送出回報</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Developer-Only Issue Reports Viewer Modal -->
+  <div id="modal-dev-issues" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dev-issues-title">
+    <div class="modal-card modal-lg" style="max-width: 720px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="dev-issues-title">🛠️ 使用者問題回報清單（開發者專用）</h2>
+          <p class="modal-subtitle" id="dev-issues-subtitle">僅限網站開發者檢視與追蹤修復狀態</p>
+        </div>
+        <button class="modal-close" data-close-modal="modal-dev-issues" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body" id="dev-issues-list" style="max-height:70vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <!-- Mobile Drawer Menu -->
   <div id="mobile-drawer-overlay" class="mobile-drawer-overlay hidden"></div>
   <aside id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
@@ -1080,6 +1137,8 @@
     </div>
     <nav class="mobile-drawer-nav" id="mobile-drawer-nav"></nav>
     <div class="mobile-drawer-footer">
+      <button type="button" class="btn btn-outline" id="drawer-btn-report-issue">🐛 回報問題</button>
+      <button type="button" class="btn btn-outline hidden" id="drawer-btn-view-issues" style="border-color:#f59e0b; color:#b45309;">🛠️ 查看問題回報</button>
       <button type="button" class="btn btn-outline" id="drawer-btn-sync">🔄 同步 Google 試算表</button>
       <button type="button" class="btn btn-outline drawer-logout" id="drawer-btn-logout">登出</button>
     </div>
@@ -1113,6 +1172,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221q"></script>
+  <script src="./app.js?v=20261221r"></script>
 </body>
 </html>
