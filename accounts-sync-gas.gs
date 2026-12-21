@@ -510,14 +510,7 @@ function doPost(e) {
       const nowIso = new Date().toISOString();
       withLock(() => {
         const sheet = getOrCreateSheet(REFLECTION_REMINDERS_SHEET, REFLECTION_REMINDER_HEADERS);
-        const values = sheet.getDataRange().getValues();
         const rowData = [userId, userName, email, new Date(nextMs).toISOString(), frequency, 'active', nowIso];
-        for (let i = 1; i < values.length; i++) {
-          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
-            sheet.getRange(i + 1, 1, 1, rowData.length).setValues([rowData]);
-            return;
-          }
-        }
         sheet.appendRow(rowData);
       });
       return jsonResponse({ success: true, scheduled: true, portal: readPortalData() });
@@ -525,14 +518,19 @@ function doPost(e) {
 
     // ---------- 期末心得：取消定時提醒排程 ----------
     if (action === 'cancelReflectionReminder') {
-      const userId = String(payload.userId || '').trim();
+      const userId = String(payload.userId || '').trim().toLowerCase();
+      const createdAt = String(payload.createdAt || '').trim();
+      const nextSendIso = String(payload.nextSendIso || '').trim();
       withLock(() => {
         const sheet = getOrCreateSheet(REFLECTION_REMINDERS_SHEET, REFLECTION_REMINDER_HEADERS);
-        const values = sheet.getDataRange().getValues();
+        const values = sheet.getDataRange().getDisplayValues();
         for (let i = values.length - 1; i >= 1; i--) {
-          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
-            sheet.deleteRow(i + 1);
-          }
+          const rowUid = String(values[i][0] || '').trim().toLowerCase();
+          if (rowUid !== userId) continue;
+          if (createdAt && String(values[i][6] || '').trim() !== createdAt) continue;
+          if (!createdAt && nextSendIso && String(values[i][3] || '').trim() !== nextSendIso) continue;
+          sheet.deleteRow(i + 1);
+          if (createdAt || nextSendIso) break;
         }
       });
       return jsonResponse({ success: true, portal: readPortalData() });

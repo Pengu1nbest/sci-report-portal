@@ -3519,10 +3519,13 @@ function updateReflectionScoreAndBlink() {
   }
 
   // Show reminder popup once per visit if user hasn't started writing/submitting
-  const myRem = (state.reflectionReminders || []).find(
-    r => String(r.userId || '').trim().toLowerCase() === uid && r.status === 'active'
+  const hasPendingReminder = (state.reflectionReminders || []).some(
+    r =>
+      String(r.userId || '').trim().toLowerCase() === uid &&
+      r.status === 'active' &&
+      !isNaN(Date.parse(r.nextSendIso)) &&
+      Date.parse(r.nextSendIso) > Date.now()
   );
-  const hasPendingReminder = Boolean(myRem && !isNaN(Date.parse(myRem.nextSendIso)) && Date.parse(myRem.nextSendIso) > Date.now());
   if (!reflectionReminderShownThisVisit && needsAction && state.user.id !== 'teacher' && !hasPendingReminder) {
     const pwdModal = document.getElementById('modal-password-policy');
     const pwdOpen = pwdModal && !pwdModal.classList.contains('hidden');
@@ -4131,32 +4134,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function renderCurrentReminderBox() {
   const box = document.getElementById('ref-remind-current-box');
-  const txt = document.getElementById('ref-remind-current-text');
-  if (!box || !txt || !state.user) return;
+  const listEl = document.getElementById('ref-remind-current-list');
+  if (!box || !listEl || !state.user) return;
   const uid = String(state.user.id || '').trim().toLowerCase();
-  const rem = (state.reflectionReminders || []).find(
-    r => String(r.userId || '').trim().toLowerCase() === uid && r.status === 'active'
-  );
-  if (rem && !isNaN(Date.parse(rem.nextSendIso))) {
+  const rems = (state.reflectionReminders || [])
+    .filter(r => String(r.userId || '').trim().toLowerCase() === uid && r.status === 'active' && !isNaN(Date.parse(r.nextSendIso)))
+    .sort((a, b) => Date.parse(a.nextSendIso) - Date.parse(b.nextSendIso));
+
+  if (rems.length > 0) {
     const freqLabels = { once: '僅提醒一次', daily: '每天一次', every12h: '每 12 小時一次', every6h: '每 6 小時一次' };
-    const dtStr = new Date(rem.nextSendIso).toLocaleString('zh-TW');
-    const isPast = Date.parse(rem.nextSendIso) <= Date.now();
-    txt.innerHTML = `<strong>📅 目前已設定寄信提醒</strong><br/>下次提醒：${dtStr}（${freqLabels[rem.frequency] || '僅提醒一次'}）${isPast ? ' · <em>即將寄出</em>' : ''}`;
+    listEl.innerHTML = rems
+      .map(rem => {
+        const dtStr = new Date(rem.nextSendIso).toLocaleString('zh-TW');
+        const isPast = Date.parse(rem.nextSendIso) <= Date.now();
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px; background:#ffffff; border:1px solid #ccfbf1; border-radius:6px;">
+            <span style="font-size:12.5px; color:#0f766e;">${dtStr}（${freqLabels[rem.frequency] || '僅提醒一次'}）${isPast ? ' · <em>即將寄出</em>' : ''}</span>
+            <button type="button" class="btn-danger-sm" style="font-size:11.5px; padding:3px 8px; flex-shrink:0;" onclick="cancelSingleReminder('${escapeAttr(rem.createdAt || '')}', '${escapeAttr(rem.nextSendIso || '')}')">取消</button>
+          </div>`;
+      })
+      .join('');
     box.classList.remove('hidden');
   } else {
     box.classList.add('hidden');
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('btn-cancel-reflection-reminder')?.addEventListener('click', async () => {
-    if (!state.user) return;
-    try {
-      await portalCloudRequest({ action: 'cancelReflectionReminder', userId: state.user.id });
-      renderCurrentReminderBox();
-      showToast('已取消原本的定時寄信提醒', 'success');
-    } catch (err) {
-      showToast('取消失敗：' + friendlyCloudError(err), 'error');
-    }
-  });
-});
+window.cancelSingleReminder = async function (createdAt, nextSendIso) {
+  if (!state.user) return;
+  try {
+    await portalCloudRequest({
+      action: 'cancelReflectionReminder',
+      userId: state.user.id,
+      createdAt,
+      nextSendIso
+    });
+    renderCurrentReminderBox();
+    showToast('已取消該筆定時寄信提醒', 'success');
+  } catch (err) {
+    showToast('取消失敗：' + friendlyCloudError(err), 'error');
+  }
+};
