@@ -3415,7 +3415,7 @@ function updateReflectionScoreAndBlink() {
   }
   if (scoreCmt) {
     if (mine && mine.adminComment && String(mine.adminComment).trim()) {
-      scoreCmt.innerHTML = `<strong>💬 管理員評語</strong>${escapeHtml(mine.adminComment)}`;
+      scoreCmt.innerHTML = `<strong>💬 評語</strong>${escapeHtml(mine.adminComment)}`;
       scoreCmt.classList.remove('hidden');
     } else {
       scoreCmt.classList.add('hidden');
