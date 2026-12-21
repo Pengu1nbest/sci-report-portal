@@ -7,7 +7,7 @@ const state = {
   accounts: [],
   ratings: [],
   reflections: [],
-  reflectionSettings: { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00', updatedAt: '' },
+  reflectionSettings: { publicOpen: true, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00', updatedAt: '' },
   extraStudents: [],
   classStats: {},
   googleResources: {},
@@ -602,24 +602,7 @@ function updateUserTopbar() {
       adminTag.classList.add('hidden');
       adminNavTab.classList.add('hidden');
       const refNavTab = document.getElementById('nav-tab-reflection');
-      const refTabBadge = document.getElementById('reflection-tab-badge');
-      const refPanel = document.getElementById('tab-reflection');
-      if (refTabBadge) refTabBadge.classList.add('hidden');
-      if (refNavTab) {
-        const uidNow = String(state.user.id || '').trim().toLowerCase();
-        const isWhitelisted = ((state.reflectionSettings && state.reflectionSettings.allowedUserIds) || []).some(
-          x => String(x).trim().toLowerCase() === uidNow
-        );
-        if ((state.reflectionSettings && state.reflectionSettings.publicOpen) || isWhitelisted) {
-          refNavTab.classList.remove('hidden');
-        } else {
-          refNavTab.classList.add('hidden');
-          if (refPanel && refPanel.classList.contains('active')) {
-            const scoresTab = document.getElementById('nav-tab-scores');
-            if (scoresTab) scoresTab.click();
-          }
-        }
-      }
+      if (refNavTab) refNavTab.classList.remove('hidden');
       if (masterExportBtn) masterExportBtn.classList.add('hidden');
       if (masterSheetBtn) masterSheetBtn.classList.add('hidden');
       if (document.getElementById('tab-admin').classList.contains('active')) {
@@ -3143,7 +3126,7 @@ function updateReflectionCharCountUI() {
 
 function renderReflectionTab() {
   if (!state.user) return;
-  const cfg = state.reflectionSettings || { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00' };
+  const cfg = state.reflectionSettings || { publicOpen: true, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00' };
   const isAdmin = isUserAdmin();
 
   const adminPanel = document.getElementById('reflection-admin-panel');
@@ -3151,18 +3134,8 @@ function renderReflectionTab() {
   if (adminPanel) {
     if (isAdmin) {
       adminPanel.classList.remove('hidden');
-      document.getElementById('ref-cfg-public-open').checked = Boolean(cfg.publicOpen);
       document.getElementById('ref-cfg-manual-open').checked = Boolean(cfg.manualOpenAll);
       renderReflectionAllowedCheckboxes(cfg.allowedUserIds || []);
-      const pill = document.getElementById('reflection-public-pill');
-      const desc = document.getElementById('reflection-admin-mode-desc');
-      if (cfg.publicOpen) {
-        pill.textContent = '🌐 已開放全班造訪';
-        desc.textContent = '目前全班成員皆可看到並進入「期末心得」分頁。';
-      } else {
-        pill.textContent = '🔒 僅管理員預覽中';
-        desc.textContent = '目前為管理員預覽模式，一般成員看不到此分頁也無法造訪。';
-      }
     } else {
       adminPanel.classList.add('hidden');
     }
@@ -3401,7 +3374,7 @@ function initReflectionEvents() {
   if (btnSaveCfg) {
     btnSaveCfg.addEventListener('click', async () => {
       if (!isUserAdmin()) return;
-      const publicOpen = document.getElementById('ref-cfg-public-open').checked;
+      const publicOpen = true;
       const manualOpenAll = document.getElementById('ref-cfg-manual-open').checked;
       const allowedUserIds = Array.from(document.querySelectorAll('#ref-allowed-checkbox-list input[type="checkbox"]:checked')).map(
         cb => cb.value
@@ -3505,7 +3478,7 @@ function updateReflectionScoreAndBlink() {
   const isWhitelisted = ((state.reflectionSettings && state.reflectionSettings.allowedUserIds) || []).some(
     x => String(x).trim().toLowerCase() === uid
   );
-  const canView = isUserAdmin() || Boolean(state.reflectionSettings && state.reflectionSettings.publicOpen) || isWhitelisted;
+  const canView = true;
   const needsAction = canView && uid !== 'teacher' && (!mine || mine.status !== 'submitted');
   if (navTab) {
     if (needsAction) navTab.classList.add('tab-btn-blink-yellow');
@@ -3848,7 +3821,7 @@ function updateAllowedCountLabel() {
   const lbl = document.getElementById('ref-allowed-count-label');
   if (!lbl) return;
   const count = document.querySelectorAll('#ref-allowed-checkbox-list input[type="checkbox"]:checked').length;
-  lbl.textContent = `👥 指定開放成員名單（已勾選 ${count} 人）— 測試階段公開與截止後特例共用`;
+  lbl.textContent = `👥 指定特例開放成員名單（已勾選 ${count} 人）— 截止後允許補交／修改`;
 }
 
 function renderReflectionAllowedCheckboxes(allowedIds) {
