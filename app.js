@@ -8,6 +8,7 @@ const state = {
   ratings: [],
   reflections: [],
   issues: [],
+  reflectionReminders: [],
   reflectionSettings: { publicOpen: true, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00', updatedAt: '' },
   extraStudents: [],
   classStats: {},
@@ -111,6 +112,7 @@ function mergeCloudPortalIntoDb(db, portal) {
   db.ratings = Array.isArray(portal.ratings) ? portal.ratings : db.ratings || [];
   if (Array.isArray(portal.reflections)) db.reflections = portal.reflections;
   if (Array.isArray(portal.issues)) db.issues = portal.issues;
+  if (Array.isArray(portal.reflectionReminders)) db.reflectionReminders = portal.reflectionReminders;
   if (portal.reflectionSettings) db.reflectionSettings = portal.reflectionSettings;
   return db;
 }
@@ -129,6 +131,7 @@ function applyCloudPortalToState(portal) {
   if (Array.isArray(portal.ratings)) state.ratings = portal.ratings;
   if (Array.isArray(portal.reflections)) state.reflections = portal.reflections;
   if (Array.isArray(portal.issues)) state.issues = portal.issues;
+  if (Array.isArray(portal.reflectionReminders)) state.reflectionReminders = portal.reflectionReminders;
   if (portal.reflectionSettings) state.reflectionSettings = portal.reflectionSettings;
   saveStaticDb();
 }
@@ -341,6 +344,7 @@ function hydrateStaticState(db) {
   state.extraStudents = db.extraStudents || [];
   if (Array.isArray(db.reflections)) state.reflections = db.reflections;
   if (Array.isArray(db.issues)) state.issues = db.issues;
+  if (Array.isArray(db.reflectionReminders)) state.reflectionReminders = db.reflectionReminders;
   if (db.reflectionSettings) state.reflectionSettings = db.reflectionSettings;
   state.ratings = (db.ratings || []).map((r, i) => ({
     ...r,
@@ -439,6 +443,7 @@ function saveStaticDb() {
     ratings: state.ratings,
     reflections: state.reflections || [],
     issues: state.issues || [],
+    reflectionReminders: state.reflectionReminders || [],
     reflectionSettings: state.reflectionSettings
   };
   localStorage.setItem('sci_portal_static_db', JSON.stringify(rawDb));
@@ -3514,7 +3519,11 @@ function updateReflectionScoreAndBlink() {
   }
 
   // Show reminder popup once per visit if user hasn't started writing/submitting
-  if (!reflectionReminderShownThisVisit && needsAction && state.user.id !== 'teacher') {
+  const myRem = (state.reflectionReminders || []).find(
+    r => String(r.userId || '').trim().toLowerCase() === uid && r.status === 'active'
+  );
+  const hasPendingReminder = Boolean(myRem && !isNaN(Date.parse(myRem.nextSendIso)) && Date.parse(myRem.nextSendIso) > Date.now());
+  if (!reflectionReminderShownThisVisit && needsAction && state.user.id !== 'teacher' && !hasPendingReminder) {
     const pwdModal = document.getElementById('modal-password-policy');
     const pwdOpen = pwdModal && !pwdModal.classList.contains('hidden');
     if (!pwdOpen) {
@@ -3948,6 +3957,7 @@ function openReflectionReminderManual() {
   const emailHint = document.getElementById('ref-remind-email-hint');
   if (emailHint && state.user.email) emailHint.textContent = `將寄送至：${state.user.email}`;
   if (typeof configureCustomReminderPresets === 'function') configureCustomReminderPresets(remainMs);
+  renderCurrentReminderBox();
   openModal('modal-reflection-reminder');
 }
 
@@ -4117,4 +4127,36 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+});
+
+function renderCurrentReminderBox() {
+  const box = document.getElementById('ref-remind-current-box');
+  const txt = document.getElementById('ref-remind-current-text');
+  if (!box || !txt || !state.user) return;
+  const uid = String(state.user.id || '').trim().toLowerCase();
+  const rem = (state.reflectionReminders || []).find(
+    r => String(r.userId || '').trim().toLowerCase() === uid && r.status === 'active'
+  );
+  if (rem && !isNaN(Date.parse(rem.nextSendIso))) {
+    const freqLabels = { once: '僅提醒一次', daily: '每天一次', every12h: '每 12 小時一次', every6h: '每 6 小時一次' };
+    const dtStr = new Date(rem.nextSendIso).toLocaleString('zh-TW');
+    const isPast = Date.parse(rem.nextSendIso) <= Date.now();
+    txt.innerHTML = `<strong>📅 目前已設定寄信提醒</strong><br/>下次提醒：${dtStr}（${freqLabels[rem.frequency] || '僅提醒一次'}）${isPast ? ' · <em>即將寄出</em>' : ''}`;
+    box.classList.remove('hidden');
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn-cancel-reflection-reminder')?.addEventListener('click', async () => {
+    if (!state.user) return;
+    try {
+      await portalCloudRequest({ action: 'cancelReflectionReminder', userId: state.user.id });
+      renderCurrentReminderBox();
+      showToast('已取消原本的定時寄信提醒', 'success');
+    } catch (err) {
+      showToast('取消失敗：' + friendlyCloudError(err), 'error');
+    }
+  });
 });

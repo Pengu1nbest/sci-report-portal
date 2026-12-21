@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221s" />
+  <link rel="stylesheet" href="./styles.css?v=20261221t" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -940,6 +940,10 @@
           您目前尚未完成期末心得的撰寫與正式繳交！<br/>
           繳交截止時間為 <strong>2027/1/8 23:59</strong>，逾期將無法新增、修改或刪除。
         </p>
+        <div id="ref-remind-current-box" class="hidden" style="margin-bottom: 14px; padding: 11px 13px; background: #f0fdfa; border: 1.5px solid #99f6e4; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <div style="font-size: 13px; color: #0f766e; line-height: 1.5;" id="ref-remind-current-text"></div>
+          <button type="button" class="btn-danger-sm" id="btn-cancel-reflection-reminder" style="font-size:12px; padding:4px 10px;">取消此提醒</button>
+        </div>
         <div id="ref-remind-email-wrap" style="margin-bottom: 16px;">
           <label class="reflection-toggle-item">
             <input type="checkbox" id="ref-remind-send-email" />
@@ -1177,6 +1181,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221s"></script>
+  <script src="./app.js?v=20261221t"></script>
 </body>
 </html>

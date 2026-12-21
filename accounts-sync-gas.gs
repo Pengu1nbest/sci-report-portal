@@ -197,13 +197,33 @@ function readPortalData() {
     }
   }
 
+  const reflectionReminders = [];
+  const rmSheet = ss.getSheetByName(REFLECTION_REMINDERS_SHEET);
+  if (rmSheet) {
+    const rmv = rmSheet.getDataRange().getDisplayValues();
+    for (let i = 1; i < rmv.length; i++) {
+      const r = rmv[i];
+      if (!r[0]) continue;
+      reflectionReminders.push({
+        userId: String(r[0]).trim(),
+        userName: String(r[1] || '').trim(),
+        email: String(r[2] || '').trim(),
+        nextSendIso: String(r[3] || '').trim(),
+        frequency: String(r[4] || 'once').trim(),
+        status: String(r[5] || 'active').trim(),
+        createdAt: String(r[6] || '').trim()
+      });
+    }
+  }
+
   return {
     initialized: Boolean(gSheet && rSheet),
     groups: groups,
     ratings: ratings,
     reflections: reflections,
     reflectionSettings: reflectionSettings,
-    issues: issues
+    issues: issues,
+    reflectionReminders: reflectionReminders
   };
 }
 
@@ -500,7 +520,22 @@ function doPost(e) {
         }
         sheet.appendRow(rowData);
       });
-      return jsonResponse({ success: true, scheduled: true });
+      return jsonResponse({ success: true, scheduled: true, portal: readPortalData() });
+    }
+
+    // ---------- 期末心得：取消定時提醒排程 ----------
+    if (action === 'cancelReflectionReminder') {
+      const userId = String(payload.userId || '').trim();
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTION_REMINDERS_SHEET, REFLECTION_REMINDER_HEADERS);
+        const values = sheet.getDataRange().getValues();
+        for (let i = values.length - 1; i >= 1; i--) {
+          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
+            sheet.deleteRow(i + 1);
+          }
+        }
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
     }
 
     // ---------- 期末心得：寄送提醒信 ----------
