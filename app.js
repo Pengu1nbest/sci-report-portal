@@ -3213,8 +3213,10 @@ function renderReflectionTab() {
         ? list
             .map(r => {
               const hasGrade = r.score !== null && r.score !== undefined && r.score !== '';
+              const isFail = hasGrade && Number(r.score) < 60;
+              const borderClass = !hasGrade ? 'is-ungraded' : isFail ? 'is-graded-fail' : 'is-graded-pass';
               return `
-              <div class="reflection-item-card" onclick="openGradeReflectionModal('${escapeAttr(r.userId)}')">
+              <div class="reflection-item-card ${borderClass}" onclick="openGradeReflectionModal('${escapeAttr(r.userId)}')">
                 <div>
                   <div class="reflection-item-head" style="margin-bottom:6px;">
                     <div>
@@ -3230,7 +3232,7 @@ function renderReflectionTab() {
                     <div>
                       ${
                         hasGrade
-                          ? `<strong style="color:#b45309; font-size:13.5px;">🏆 ${r.score} 分</strong>`
+                          ? `<strong style="color:${isFail ? '#dc2626' : '#059669'}; font-size:13.5px;">🏆 ${r.score} 分${isFail ? '（不及格）' : ''}</strong>`
                           : '<span class="field-hint">尚未評分</span>'
                       }
                     </div>

@@ -3481,3 +3481,20 @@ body.drawer-open {
 .modal-backdrop.is-closing .modal-card {
   animation: modalCardZoomOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards !important;
 }
+
+/* Reflection card status border colors */
+.reflection-item-card.is-ungraded {
+  border: 2px solid #cbd5e1;
+}
+
+.reflection-item-card.is-graded-pass {
+  border: 2px solid #10b981;
+}
+
+.reflection-item-card.is-graded-fail {
+  border: 2px solid #ef4444;
+}
+
+.reflection-item-card.is-graded-fail:hover {
+  border-color: #dc2626;
+}
