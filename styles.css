@@ -3498,3 +3498,22 @@ body.drawer-open {
 .reflection-item-card.is-graded-fail:hover {
   border-color: #dc2626;
 }
+
+.reflection-comment-banner {
+  background: #f0f9ff;
+  border: 1.5px solid #7dd3fc;
+  border-radius: var(--radius-sm);
+  padding: 12px 15px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #0c4a6e;
+  white-space: pre-wrap;
+}
+
+.reflection-comment-banner strong {
+  color: #0369a1;
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}

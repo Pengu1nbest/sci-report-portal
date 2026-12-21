@@ -3394,9 +3394,14 @@ function updateReflectionScoreAndBlink() {
       scoreVal.textContent = '尚未評分';
     }
   }
+  if (scoreVal && mine && mine.score !== null && mine.score !== undefined && mine.score !== '') {
+    scoreVal.style.color = Number(mine.score) < 60 ? '#dc2626' : '#059669';
+  } else if (scoreVal) {
+    scoreVal.style.color = '#b45309';
+  }
   if (scoreCmt) {
-    if (mine && mine.adminComment) {
-      scoreCmt.textContent = `評語：${mine.adminComment}`;
+    if (mine && mine.adminComment && String(mine.adminComment).trim()) {
+      scoreCmt.innerHTML = `<strong>💬 管理員評語</strong>${escapeHtml(mine.adminComment)}`;
       scoreCmt.classList.remove('hidden');
     } else {
       scoreCmt.classList.add('hidden');
