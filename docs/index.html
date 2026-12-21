@@ -8,11 +8,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221d" />
+  <link rel="stylesheet" href="./styles.css?v=20261221e" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
+  <!-- Full-Screen Loading Overlay (blocks interaction until cloud data finishes loading) -->
+  <div id="portal-loading-overlay" class="portal-loading-overlay" role="status" aria-live="polite">
+    <div class="portal-loading-box">
+      <div class="portal-spinner" aria-hidden="true"></div>
+      <div class="portal-loading-title">正在載入雲端資料...</div>
+      <div class="portal-loading-sub">請稍候，正在同步帳號、評分與期末心得</div>
+    </div>
+  </div>
   <!-- Top Navigation Bar -->
   <header class="topbar">
     <div class="topbar-inner">
@@ -1002,6 +1010,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221d"></script>
+  <script src="./app.js?v=20261221e"></script>
 </body>
 </html>

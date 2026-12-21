@@ -490,6 +490,8 @@ function saveUser(user) {
   }
   updateUserTopbar();
   renderAll();
+  const loadingOverlay = document.getElementById('portal-loading-overlay');
+  if (loadingOverlay) loadingOverlay.classList.add('is-hidden');
 }
 
 function isUserAdmin() {
