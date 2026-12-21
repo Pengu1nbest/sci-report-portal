@@ -3303,25 +3303,91 @@ function initReflectionEvents() {
     }
   }
 
+  let pendingConfirmCallback = null;
+  function openConfirmPopup({ title, subtitle, message, confirmText, isDanger, onConfirm }) {
+    document.getElementById('confirm-action-title').textContent = title || '確認操作';
+    document.getElementById('confirm-action-subtitle').textContent = subtitle || '';
+    document.getElementById('confirm-action-message').textContent = message || '';
+    const okBtn = document.getElementById('btn-confirm-action-ok');
+    okBtn.textContent = confirmText || '確認';
+    okBtn.className = isDanger ? 'btn-danger-sm' : 'btn btn-primary';
+    if (isDanger) okBtn.style.padding = '8px 16px';
+    else okBtn.style.padding = '';
+    pendingConfirmCallback = onConfirm;
+    openModal('modal-confirm-action');
+  }
+
+  const confirmOkBtn = document.getElementById('btn-confirm-action-ok');
+  if (confirmOkBtn) {
+    confirmOkBtn.addEventListener('click', async () => {
+      const fn = pendingConfirmCallback;
+      pendingConfirmCallback = null;
+      closeModal('modal-confirm-action');
+      if (typeof fn === 'function') await fn();
+    });
+  }
+
   const btnDraft = document.getElementById('btn-reflection-save-draft');
-  if (btnDraft) btnDraft.addEventListener('click', () => saveReflection('draft'));
+  if (btnDraft) {
+    btnDraft.addEventListener('click', () => {
+      const chars = countReflectionChars(ta ? ta.value : '');
+      openConfirmPopup({
+        title: '💾 確認儲存草稿？',
+        subtitle: `目前字數：${chars} 字`,
+        message: '確定要將目前的心得內容儲存為草稿至雲端嗎？之後隨時可以回來繼續修改。',
+        confirmText: '確認儲存草稿',
+        isDanger: false,
+        onConfirm: () => saveReflection('draft')
+      });
+    });
+  }
 
   const btnSubmit = document.getElementById('btn-reflection-submit');
-  if (btnSubmit) btnSubmit.addEventListener('click', () => saveReflection('submitted'));
+  if (btnSubmit) {
+    btnSubmit.addEventListener('click', () => {
+      const chars = countReflectionChars(ta ? ta.value : '');
+      if (chars < REFLECTION_MIN_CHARS) {
+        showToast('請輸入心得內容後再正式繳交。', 'error');
+        return;
+      }
+      const uid = state.user ? String(state.user.id || '').trim().toLowerCase() : '';
+      const mine = (state.reflections || []).find(r => String(r.userId || '').trim().toLowerCase() === uid);
+      const isUpdate = Boolean(mine && mine.status === 'submitted');
+      openConfirmPopup({
+        title: isUpdate ? '✅ 確認更新已繳交心得？' : '✅ 確認正式繳交心得？',
+        subtitle: `目前字數：${chars} 字`,
+        message: isUpdate
+          ? '確定要覆蓋更新您先前已繳交的期末心得嗎？（截止時間前仍可再次修改或刪除）'
+          : '確定要正式繳交這份期末心得嗎？（截止時間前仍可再次修改或刪除）',
+        confirmText: isUpdate ? '確認更新' : '確認繳交',
+        isDanger: false,
+        onConfirm: () => saveReflection('submitted')
+      });
+    });
+  }
 
   const btnDelete = document.getElementById('btn-reflection-delete');
   if (btnDelete) {
-    btnDelete.addEventListener('click', async () => {
+    btnDelete.addEventListener('click', () => {
       if (!state.user) return;
-      if (!confirm('確定要刪除您的期末心得嗎？刪除後需重新填寫。')) return;
-      try {
-        await portalCloudRequest({ action: 'deleteReflection', userId: state.user.id, isAdmin: isUserAdmin() });
-        if (ta) ta.value = '';
-        renderReflectionTab();
-        showToast('已刪除您的期末心得', 'success');
-      } catch (err) {
-        showToast('刪除失敗：' + friendlyCloudError(err), 'error');
-      }
+      openConfirmPopup({
+        title: '🗑️ 確認刪除期末心得？',
+        subtitle: '刪除後可重新撰寫新的心得',
+        message: '確定要刪除您目前已儲存／繳交的期末心得嗎？此動作會清空雲端紀錄，刪除後您可以重新撰寫。',
+        confirmText: '確認刪除',
+        isDanger: true,
+        onConfirm: async () => {
+          try {
+            await portalCloudRequest({ action: 'deleteReflection', userId: state.user.id, isAdmin: isUserAdmin() });
+            if (ta) ta.value = '';
+            renderClassStats();
+            renderReflectionTab();
+            showToast('已刪除您的期末心得', 'success');
+          } catch (err) {
+            showToast('刪除失敗：' + friendlyCloudError(err), 'error');
+          }
+        }
+      });
     });
   }
 
