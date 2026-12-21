@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>科技文選 — 分組報告與線上評分系統</title>
-  <meta name="description" content="科技文選課程分組報告平台，提供學生 Google 學校帳號登入、查看 12 組評分表（五項指標各 20 分）、線上同儕評分、上傳本組報告簡報與管理員後台帳號管理。" />
+  <meta name="description" content="科技文選課程分組報告平台，提供學生 Google 學校帳號登入、查看 13 組評分表（五項指標各 20 分）、線上同儕評分、上傳本組報告簡報與管理員後台帳號管理。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261125b" />
+  <link rel="stylesheet" href="./styles.css?v=20261221a" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -144,7 +144,7 @@
 
     <!-- Primary Workspace Tabs -->
     <nav class="workspace-tabs" aria-label="功能切換">
-      <div class="mobile-page-title" id="mobile-page-title">所有組別評分表總覽（12 組）</div>
+      <div class="mobile-page-title" id="mobile-page-title">所有組別評分表總覽（13 組）</div>
       <div class="tabs-left">
         <button class="tab-btn active" data-tab="tab-all-scores" id="nav-tab-scores">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -152,7 +152,7 @@
             <line x1="3" y1="9" x2="21" y2="9"></line>
             <line x1="9" y1="21" x2="9" y2="9"></line>
           </svg>
-          所有組別評分表總覽（12 組）
+          所有組別評分表總覽（13 組）
         </button>
         <button class="tab-btn" data-tab="tab-my-group" id="nav-tab-upload">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -430,7 +430,7 @@
           <div class="card-header-bar">
             <div>
               <h2 class="section-title">全組別報告題目與簡報檔案管理（管理員專用）</h2>
-              <p class="section-desc">管理員可在此直接修改任一組別（第 1～12 組）的報告題目、參考來源，或代為上傳/移除簡報檔案。</p>
+              <p class="section-desc">管理員可在此直接修改任一組別（第 1～13 組）的報告題目、參考來源，或代為上傳/移除簡報檔案。</p>
             </div>
           </div>
 
@@ -477,6 +477,7 @@
                 <option value="10">第 10 組</option>
                 <option value="11">第 11 組</option>
                 <option value="12">第 12 組</option>
+                <option value="13">第 13 組</option>
               </select>
             </div>
           </div>
@@ -572,7 +573,7 @@
         </div>
 
         <div class="divider-label">
-          <span>或從「科技文選分組名單（第 1～12 組）」快速選擇帳號登入</span>
+          <span>或從「科技文選分組名單（第 1～13 組）」快速選擇帳號登入</span>
         </div>
 
         <div class="quick-student-picker" id="quick-student-grid">
@@ -722,6 +723,7 @@
               <option value="10">第 10 組</option>
               <option value="11">第 11 組</option>
               <option value="12">第 12 組</option>
+                <option value="13">第 13 組</option>
             </select>
           </div>
 
@@ -863,6 +865,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261125b"></script>
+  <script src="./app.js?v=20261221a"></script>
 </body>
 </html>

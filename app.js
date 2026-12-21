@@ -772,6 +772,18 @@ async function fetchPortalData() {
 
     if (savedStatic) {
       const parsed = JSON.parse(savedStatic);
+      // Merge any newly added groups (e.g. Group 13) from initial-db.json into cached localStorage
+      const existingOrders = new Set((parsed.groups || []).map(g => Number(g.order)));
+      const newGroupMemberIds = new Set();
+      for (const ig of initDb.groups || []) {
+        if (!existingOrders.has(Number(ig.order))) {
+          parsed.groups.push(ig);
+          (ig.members || []).forEach(m => newGroupMemberIds.add(String(m.id || '').toLowerCase()));
+        }
+      }
+      if (newGroupMemberIds.size > 0 && Array.isArray(parsed.extraStudents)) {
+        parsed.extraStudents = parsed.extraStudents.filter(ex => !newGroupMemberIds.has(String(ex.id || '').toLowerCase()));
+      }
       // Ensure SHA-256 password hashes exist if migrating from older localStorage
       const pwdMap = {};
       (initDb.groups || []).forEach(g => (g.members || []).forEach(m => (pwdMap[m.id] = m.passwordHash || m.password)));

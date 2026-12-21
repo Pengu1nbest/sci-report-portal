@@ -448,6 +448,26 @@
       "qrDriveId": "18dSDKOP6JR3og6Mzyvuo0sCoEe-p43AB",
       "qrDriveUrl": "https://drive.google.com/file/d/18dSDKOP6JR3og6Mzyvuo0sCoEe-p43AB/view",
       "qrLocalUrl": "/qrcodes/group-12.png"
+    },
+    {
+      "order": 13,
+      "name": "第十三組",
+      "members": [
+        {
+          "id": "25101129",
+          "name": "江浩暘",
+          "email": "s25101129@stu.edu.tw",
+          "groupOrder": null,
+          "active": true,
+          "role": "student",
+          "password": "sha256$e1feb87fc38346697b5d0d7a3951d41894b0d74d6746d4ec65483e084feac34e",
+          "passwordHash": "sha256$e1feb87fc38346697b5d0d7a3951d41894b0d74d6746d4ec65483e084feac34e"
+        }
+      ],
+      "title": "未定",
+      "sourceUrl": "",
+      "files": [],
+      "updatedAt": "2026-12-21T03:20:46Z"
     }
   ],
   "extraStudents": [
@@ -460,16 +480,6 @@
       "role": "admin",
       "active": true,
       "passwordHash": "sha256$384ac62f0cf183536d8647778d91788406df02d6a4547409aff55f3a63021914"
-    },
-    {
-      "id": "25101129",
-      "name": "江浩暘",
-      "email": "s25101129@stu.edu.tw",
-      "groupOrder": null,
-      "active": true,
-      "role": "student",
-      "password": "sha256$e1feb87fc38346697b5d0d7a3951d41894b0d74d6746d4ec65483e084feac34e",
-      "passwordHash": "sha256$e1feb87fc38346697b5d0d7a3951d41894b0d74d6746d4ec65483e084feac34e"
     },
     {
       "id": "25101121",
