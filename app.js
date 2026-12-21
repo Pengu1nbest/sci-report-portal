@@ -6,6 +6,8 @@ const state = {
   groups: [],
   accounts: [],
   ratings: [],
+  reflections: [],
+  reflectionSettings: { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2026-12-08T23:59:59+08:00', updatedAt: '' },
   extraStudents: [],
   classStats: {},
   googleResources: {},
@@ -106,6 +108,8 @@ function mergeCloudPortalIntoDb(db, portal) {
     }
   }
   db.ratings = Array.isArray(portal.ratings) ? portal.ratings : db.ratings || [];
+  if (Array.isArray(portal.reflections)) db.reflections = portal.reflections;
+  if (portal.reflectionSettings) db.reflectionSettings = portal.reflectionSettings;
   return db;
 }
 
@@ -121,6 +125,8 @@ function applyCloudPortalToState(portal) {
     }
   });
   if (Array.isArray(portal.ratings)) state.ratings = portal.ratings;
+  if (Array.isArray(portal.reflections)) state.reflections = portal.reflections;
+  if (portal.reflectionSettings) state.reflectionSettings = portal.reflectionSettings;
   saveStaticDb();
 }
 
@@ -424,7 +430,9 @@ function saveStaticDb() {
       updatedAt: g.updatedAt
     })),
     extraStudents: state.extraStudents || [],
-    ratings: state.ratings
+    ratings: state.ratings,
+    reflections: state.reflections || [],
+    reflectionSettings: state.reflectionSettings
   };
   localStorage.setItem('sci_portal_static_db', JSON.stringify(rawDb));
   hydrateStaticState(rawDb);
@@ -577,11 +585,33 @@ function updateUserTopbar() {
     if (isUserAdmin()) {
       adminTag.classList.remove('hidden');
       adminNavTab.classList.remove('hidden');
+      const refNavTab = document.getElementById('nav-tab-reflection');
+      const refTabBadge = document.getElementById('reflection-tab-badge');
+      if (refNavTab) refNavTab.classList.remove('hidden');
+      if (refTabBadge) {
+        if (!state.reflectionSettings || !state.reflectionSettings.publicOpen) refTabBadge.classList.remove('hidden');
+        else refTabBadge.classList.add('hidden');
+      }
       if (masterExportBtn) masterExportBtn.classList.remove('hidden');
       if (masterSheetBtn) masterSheetBtn.classList.remove('hidden');
     } else {
       adminTag.classList.add('hidden');
       adminNavTab.classList.add('hidden');
+      const refNavTab = document.getElementById('nav-tab-reflection');
+      const refTabBadge = document.getElementById('reflection-tab-badge');
+      const refPanel = document.getElementById('tab-reflection');
+      if (refTabBadge) refTabBadge.classList.add('hidden');
+      if (refNavTab) {
+        if (state.reflectionSettings && state.reflectionSettings.publicOpen) {
+          refNavTab.classList.remove('hidden');
+        } else {
+          refNavTab.classList.add('hidden');
+          if (refPanel && refPanel.classList.contains('active')) {
+            const scoresTab = document.getElementById('nav-tab-scores');
+            if (scoresTab) scoresTab.click();
+          }
+        }
+      }
       if (masterExportBtn) masterExportBtn.classList.add('hidden');
       if (masterSheetBtn) masterSheetBtn.classList.add('hidden');
       if (document.getElementById('tab-admin').classList.contains('active')) {
@@ -843,6 +873,7 @@ function renderAll() {
   renderMyGroupWorkspace();
   renderAdminBackend();
   renderCloudResources();
+  renderReflectionTab();
 }
 
 // 1. Criteria Chips (5 x 20 pts = 100 pts)
@@ -3013,3 +3044,235 @@ function getFileTypeMeta(filename) {
   }
   return { ext: 'FILE', label: '報告檔案 / 連結', bg: '#0f766e', lightBg: '#f0fdfa' };
 }
+
+// ==================== FINAL REFLECTION (期末心得) ====================
+const REFLECTION_MIN_CHARS = 20;
+
+function countReflectionChars(text) {
+  return String(text || '').replace(/\s/g, '').length;
+}
+
+function canCurrentUserEditReflection() {
+  if (!state.user) return false;
+  const cfg = state.reflectionSettings || {};
+  const deadlineMs = Date.parse(cfg.deadlineIso || '2026-12-08T23:59:59+08:00');
+  const pastDeadline = !isNaN(deadlineMs) && Date.now() > deadlineMs;
+  if (!pastDeadline) return true;
+  if (cfg.manualOpenAll) return true;
+  const uid = String(state.user.id || '').trim().toLowerCase();
+  if ((cfg.allowedUserIds || []).some(x => String(x).trim().toLowerCase() === uid)) return true;
+  return false;
+}
+
+function updateReflectionCharCountUI() {
+  const ta = document.getElementById('reflection-textarea');
+  const badge = document.getElementById('reflection-char-count');
+  if (!ta || !badge) return;
+  const n = countReflectionChars(ta.value);
+  if (n >= REFLECTION_MIN_CHARS) {
+    badge.textContent = `目前字數：${n} 字（已達 ${REFLECTION_MIN_CHARS} 字門檻 ✓）`;
+    badge.classList.add('is-enough');
+  } else {
+    badge.textContent = `目前字數：${n} 字（正式繳交還差 ${REFLECTION_MIN_CHARS - n} 字）`;
+    badge.classList.remove('is-enough');
+  }
+}
+
+function renderReflectionTab() {
+  if (!state.user) return;
+  const cfg = state.reflectionSettings || { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2026-12-08T23:59:59+08:00' };
+  const isAdmin = isUserAdmin();
+
+  const adminPanel = document.getElementById('reflection-admin-panel');
+  const adminListCard = document.getElementById('reflection-admin-list-card');
+  if (adminPanel) {
+    if (isAdmin) {
+      adminPanel.classList.remove('hidden');
+      document.getElementById('ref-cfg-public-open').checked = Boolean(cfg.publicOpen);
+      document.getElementById('ref-cfg-manual-open').checked = Boolean(cfg.manualOpenAll);
+      document.getElementById('ref-cfg-allowed-ids').value = (cfg.allowedUserIds || []).join(', ');
+      const pill = document.getElementById('reflection-public-pill');
+      const desc = document.getElementById('reflection-admin-mode-desc');
+      if (cfg.publicOpen) {
+        pill.textContent = '🌐 已開放全班造訪';
+        desc.textContent = '目前全班成員皆可看到並進入「期末心得」分頁。';
+      } else {
+        pill.textContent = '🔒 僅管理員預覽中';
+        desc.textContent = '目前為管理員預覽模式，一般成員看不到此分頁也無法造訪。';
+      }
+    } else {
+      adminPanel.classList.add('hidden');
+    }
+  }
+
+  const uid = String(state.user.id || '').trim().toLowerCase();
+  const mine = (state.reflections || []).find(r => String(r.userId || '').trim().toLowerCase() === uid);
+  const ta = document.getElementById('reflection-textarea');
+  const statusPill = document.getElementById('reflection-status-pill');
+  const lastSaved = document.getElementById('reflection-last-saved');
+  const lockedBanner = document.getElementById('reflection-locked-banner');
+  const btnDraft = document.getElementById('btn-reflection-save-draft');
+  const btnSubmit = document.getElementById('btn-reflection-submit');
+  const btnDelete = document.getElementById('btn-reflection-delete');
+
+  if (ta && document.activeElement !== ta) {
+    ta.value = mine ? mine.content || '' : '';
+  }
+  updateReflectionCharCountUI();
+
+  if (statusPill) {
+    statusPill.classList.remove('is-draft', 'is-submitted');
+    if (!mine) {
+      statusPill.textContent = '尚未填寫';
+    } else if (mine.status === 'submitted') {
+      statusPill.textContent = '✓ 已正式繳交';
+      statusPill.classList.add('is-submitted');
+    } else {
+      statusPill.textContent = '📝 草稿已儲存';
+      statusPill.classList.add('is-draft');
+    }
+  }
+
+  if (lastSaved) {
+    lastSaved.textContent = mine && mine.updatedAt
+      ? `最後儲存於：${new Date(mine.updatedAt).toLocaleString('zh-TW')}`
+      : '尚未儲存至雲端';
+  }
+
+  const canEdit = canCurrentUserEditReflection();
+  if (lockedBanner) {
+    if (canEdit) lockedBanner.classList.add('hidden');
+    else lockedBanner.classList.remove('hidden');
+  }
+  if (ta) ta.disabled = !canEdit;
+  if (btnDraft) btnDraft.disabled = !canEdit;
+  if (btnSubmit) btnSubmit.disabled = !canEdit;
+  if (btnDelete) {
+    if (mine && canEdit) btnDelete.classList.remove('hidden');
+    else btnDelete.classList.add('hidden');
+  }
+
+  if (adminListCard) {
+    if (isAdmin) {
+      adminListCard.classList.remove('hidden');
+      const list = state.reflections || [];
+      const subCount = list.filter(r => r.status === 'submitted').length;
+      const draftCount = list.filter(r => r.status !== 'submitted').length;
+      document.getElementById('reflection-admin-stats').textContent = `已正式繳交 ${subCount} 人 ｜ 草稿 ${draftCount} 人`;
+      const container = document.getElementById('reflection-admin-list');
+      container.innerHTML = list.length
+        ? list
+            .map(r => `
+              <div class="reflection-item-card">
+                <div class="reflection-item-head">
+                  <div>
+                    <strong>${escapeHtml(r.userName || r.userId)}</strong>
+                    <span class="mono" style="font-size:12.5px; color:var(--text-secondary); margin-left:6px;">${escapeHtml(r.userId)}</span>
+                    ${r.groupOrder ? `<span class="group-order-pill" style="margin-left:6px;">第 ${r.groupOrder} 組</span>` : ''}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <span class="reflection-status-pill ${r.status === 'submitted' ? 'is-submitted' : 'is-draft'}">${r.status === 'submitted' ? '已繳交' : '草稿'} · ${r.charCount || countReflectionChars(r.content)} 字</span>
+                    <span class="field-hint">${r.updatedAt ? new Date(r.updatedAt).toLocaleString('zh-TW') : ''}</span>
+                  </div>
+                </div>
+                <div class="reflection-item-content">${escapeHtml(r.content || '')}</div>
+              </div>
+            `)
+            .join('')
+        : '<p class="score-empty" style="text-align:center; padding:16px;">目前尚未有任何心得紀錄</p>';
+    } else {
+      adminListCard.classList.add('hidden');
+    }
+  }
+}
+
+function initReflectionEvents() {
+  const ta = document.getElementById('reflection-textarea');
+  if (ta) ta.addEventListener('input', updateReflectionCharCountUI);
+
+  async function saveReflection(status) {
+    if (!state.user) return;
+    const content = ta ? ta.value : '';
+    const chars = countReflectionChars(content);
+    if (status === 'submitted' && chars < REFLECTION_MIN_CHARS) {
+      showToast(`正式繳交的心得至少需要 ${REFLECTION_MIN_CHARS} 字（目前 ${chars} 字），可以先點「儲存草稿」。`, 'error');
+      return;
+    }
+    const btn = document.getElementById(status === 'submitted' ? 'btn-reflection-submit' : 'btn-reflection-save-draft');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '儲存中...';
+    try {
+      await portalCloudRequest({
+        action: 'saveReflection',
+        userId: state.user.id,
+        userName: state.user.name,
+        groupOrder: state.user.groupOrder || '',
+        status,
+        content,
+        isAdmin: isUserAdmin()
+      });
+      renderReflectionTab();
+      showToast(status === 'submitted' ? '期末心得已正式繳交並同步至雲端！' : '草稿已儲存至雲端！', 'success');
+    } catch (err) {
+      showToast('儲存失敗：' + friendlyCloudError(err), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
+  const btnDraft = document.getElementById('btn-reflection-save-draft');
+  if (btnDraft) btnDraft.addEventListener('click', () => saveReflection('draft'));
+
+  const btnSubmit = document.getElementById('btn-reflection-submit');
+  if (btnSubmit) btnSubmit.addEventListener('click', () => saveReflection('submitted'));
+
+  const btnDelete = document.getElementById('btn-reflection-delete');
+  if (btnDelete) {
+    btnDelete.addEventListener('click', async () => {
+      if (!state.user) return;
+      if (!confirm('確定要刪除您的期末心得嗎？刪除後需重新填寫。')) return;
+      try {
+        await portalCloudRequest({ action: 'deleteReflection', userId: state.user.id, isAdmin: isUserAdmin() });
+        if (ta) ta.value = '';
+        renderReflectionTab();
+        showToast('已刪除您的期末心得', 'success');
+      } catch (err) {
+        showToast('刪除失敗：' + friendlyCloudError(err), 'error');
+      }
+    });
+  }
+
+  const btnSaveCfg = document.getElementById('btn-save-reflection-settings');
+  if (btnSaveCfg) {
+    btnSaveCfg.addEventListener('click', async () => {
+      if (!isUserAdmin()) return;
+      const publicOpen = document.getElementById('ref-cfg-public-open').checked;
+      const manualOpenAll = document.getElementById('ref-cfg-manual-open').checked;
+      const allowedRaw = document.getElementById('ref-cfg-allowed-ids').value || '';
+      const allowedUserIds = allowedRaw.split(/[,\uFF0C\s]+/).map(x => x.trim()).filter(Boolean);
+      btnSaveCfg.disabled = true;
+      btnSaveCfg.textContent = '儲存中...';
+      try {
+        await portalCloudRequest({
+          action: 'updateReflectionSettings',
+          publicOpen,
+          manualOpenAll,
+          allowedUserIds,
+          deadlineIso: (state.reflectionSettings && state.reflectionSettings.deadlineIso) || '2026-12-08T23:59:59+08:00'
+        });
+        updateUserTopbar();
+        renderReflectionTab();
+        showToast('已更新期末心得開放設定並同步至雲端！', 'success');
+      } catch (err) {
+        showToast('設定儲存失敗：' + friendlyCloudError(err), 'error');
+      } finally {
+        btnSaveCfg.disabled = false;
+        btnSaveCfg.textContent = '💾 儲存開放設定並同步雲端';
+      }
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initReflectionEvents);
