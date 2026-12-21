@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221r" />
+  <link rel="stylesheet" href="./styles.css?v=20261221s" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -1093,8 +1093,13 @@
             <textarea id="issue-content" rows="4" required placeholder="請詳細描述發生的頁面、操作步驟與畫面狀況..."></textarea>
           </div>
           <div class="form-group">
-            <label for="issue-image">附加截圖／圖片（選填，最大 10MB）</label>
-            <input type="file" id="issue-image" accept="image/*" />
+            <label>附加截圖／圖片（選填，最大 10MB）</label>
+            <input type="file" id="issue-image" accept="image/*" class="hidden" />
+            <div class="custom-file-picker">
+              <label for="issue-image" class="btn btn-outline btn-sm custom-file-btn">🖼️ 選擇圖片</label>
+              <span id="issue-image-filename" class="custom-file-name">尚未選擇圖片</span>
+              <button type="button" id="btn-clear-issue-image" class="btn-link hidden" style="font-size:12.5px; color:#b91c1c;">移除</button>
+            </div>
             <div id="issue-image-preview-wrap" class="hidden" style="margin-top:8px;">
               <img id="issue-image-preview" alt="附圖預覽" style="max-width:100%; max-height:180px; border-radius:8px; border:1px solid var(--border-color);" />
             </div>
@@ -1172,6 +1177,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221r"></script>
+  <script src="./app.js?v=20261221s"></script>
 </body>
 </html>

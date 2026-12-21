@@ -4010,6 +4010,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (form) form.reset();
     const prevWrap = document.getElementById('issue-image-preview-wrap');
     if (prevWrap) prevWrap.classList.add('hidden');
+    const fnEl = document.getElementById('issue-image-filename');
+    if (fnEl) fnEl.textContent = '尚未選擇圖片';
+    document.getElementById('btn-clear-issue-image')?.classList.add('hidden');
     openModal('modal-report-issue');
   };
   document.getElementById('btn-report-issue')?.addEventListener('click', openReport);
@@ -4037,20 +4040,36 @@ document.addEventListener('DOMContentLoaded', () => {
       const f = imgInput.files && imgInput.files[0];
       const prevWrap = document.getElementById('issue-image-preview-wrap');
       const prevImg = document.getElementById('issue-image-preview');
+      const fnEl = document.getElementById('issue-image-filename');
+      const clearBtn = document.getElementById('btn-clear-issue-image');
       if (f && prevWrap && prevImg) {
         if (f.size > 10 * 1024 * 1024) {
           showToast('附圖大小不可超過 10 MB', 'error');
           imgInput.value = '';
           prevWrap.classList.add('hidden');
+          if (fnEl) fnEl.textContent = '尚未選擇圖片';
+          if (clearBtn) clearBtn.classList.add('hidden');
           return;
         }
         prevImg.src = URL.createObjectURL(f);
         prevWrap.classList.remove('hidden');
-      } else if (prevWrap) {
-        prevWrap.classList.add('hidden');
+        if (fnEl) fnEl.textContent = f.name;
+        if (clearBtn) clearBtn.classList.remove('hidden');
+      } else {
+        if (prevWrap) prevWrap.classList.add('hidden');
+        if (fnEl) fnEl.textContent = '尚未選擇圖片';
+        if (clearBtn) clearBtn.classList.add('hidden');
       }
     });
   }
+
+  document.getElementById('btn-clear-issue-image')?.addEventListener('click', () => {
+    if (imgInput) imgInput.value = '';
+    document.getElementById('issue-image-preview-wrap')?.classList.add('hidden');
+    const fnEl = document.getElementById('issue-image-filename');
+    if (fnEl) fnEl.textContent = '尚未選擇圖片';
+    document.getElementById('btn-clear-issue-image')?.classList.add('hidden');
+  });
 
   // Submit issue report
   const formIssue = document.getElementById('form-report-issue');
