@@ -802,9 +802,9 @@ async function fetchPortalData() {
     const initRes = await fetch('./initial-db.json');
     const initDb = await initRes.json();
 
+    let workingDb = initDb;
     if (savedStatic) {
       const parsed = JSON.parse(savedStatic);
-      // Merge any newly added groups (e.g. Group 13) from initial-db.json into cached localStorage
       const existingOrders = new Set((parsed.groups || []).map(g => Number(g.order)));
       const newGroupMemberIds = new Set();
       for (const ig of initDb.groups || []) {
@@ -816,34 +816,29 @@ async function fetchPortalData() {
       if (newGroupMemberIds.size > 0 && Array.isArray(parsed.extraStudents)) {
         parsed.extraStudents = parsed.extraStudents.filter(ex => !newGroupMemberIds.has(String(ex.id || '').toLowerCase()));
       }
-      // Ensure SHA-256 password hashes exist if migrating from older localStorage
-      const pwdMap = {};
-      (initDb.groups || []).forEach(g => (g.members || []).forEach(m => (pwdMap[m.id] = m.passwordHash || m.password)));
-      (initDb.extraStudents || []).forEach(ex => (pwdMap[ex.id] = ex.passwordHash || ex.password));
-      for (const g of parsed.groups || []) {
-        for (const m of g.members || []) {
-          if (!m.password || !String(m.password).startsWith('sha256$')) {
-            m.password = pwdMap[m.id] || (await hashPasswordClient(m.password || generateRandomPasswordClient(8)));
-          }
-          m.passwordHash = m.password;
-        }
-      }
-      for (const ex of parsed.extraStudents || []) {
-        if (!ex.password || !String(ex.password).startsWith('sha256$')) {
-          ex.password = pwdMap[ex.id] || (await hashPasswordClient(ex.password || generateRandomPasswordClient(8)));
-        }
-        ex.passwordHash = ex.password;
-      }
-      const [, cloudPortal] = await Promise.all([mergeCloudAccountsIntoDb(parsed), fetchCloudPortal()]);
-      mergeCloudPortalIntoDb(parsed, cloudPortal);
-      localStorage.setItem('sci_portal_static_db', JSON.stringify(parsed));
-      hydrateStaticState(parsed);
-    } else {
-      const [, cloudPortal] = await Promise.all([mergeCloudAccountsIntoDb(initDb), fetchCloudPortal()]);
-      mergeCloudPortalIntoDb(initDb, cloudPortal);
-      localStorage.setItem('sci_portal_static_db', JSON.stringify(initDb));
-      hydrateStaticState(initDb);
+      workingDb = parsed;
     }
+    // Render immediately so main page appears and loading overlay fades out without hanging
+    hydrateStaticState(workingDb);
+    // Async background sync with cloud (accounts + portalData)
+    Promise.all([mergeCloudAccountsIntoDb(workingDb), fetchCloudPortal()])
+      .then(([, cloudPortal]) => {
+        mergeCloudPortalIntoDb(workingDb, cloudPortal);
+        localStorage.setItem('sci_portal_static_db', JSON.stringify(workingDb));
+        hydrateStaticState(workingDb);
+        if (state.user) {
+          const latest = state.accounts.find(
+            a => a.id.toLowerCase() === (state.user.id || '').toLowerCase() || a.email.toLowerCase() === (state.user.email || '').toLowerCase()
+          );
+          if (latest && latest.active !== false) {
+            state.user = latest;
+            localStorage.setItem('sci_portal_user', JSON.stringify(latest));
+          }
+        }
+        updateUserTopbar();
+        renderAll();
+      })
+      .catch(e => console.warn('Background cloud sync warning:', e));
   }
 
   if (state.user) {
@@ -3372,6 +3367,33 @@ function updateReflectionScoreAndBlink() {
       if (emailHint && state.user.email) {
         emailHint.textContent = `將寄送至：${state.user.email}`;
       }
+      // Configure smart reminder options based on remaining time before deadline
+      const cfgRem = state.reflectionSettings || {};
+      const dlMs = Date.parse(cfgRem.deadlineIso || '2027-01-08T23:59:59+08:00');
+      const remainMs = isNaN(dlMs) ? 86400000 * 10 : dlMs - Date.now();
+      const emailWrap = document.getElementById('ref-remind-email-wrap');
+      const btnLaterEl = document.getElementById('btn-ref-remind-later');
+      const pSel = document.getElementById('ref-remind-preset');
+      if (remainMs < 3600000) {
+        // Less than 1 hour left: hide reminder option & button completely
+        if (emailWrap) emailWrap.classList.add('hidden');
+        if (btnLaterEl) btnLaterEl.classList.add('hidden');
+      } else {
+        if (emailWrap) emailWrap.classList.remove('hidden');
+        if (btnLaterEl) btnLaterEl.classList.remove('hidden');
+        if (pSel) {
+          const opt24 = pSel.querySelector('option[value="24h"]');
+          const opt12 = pSel.querySelector('option[value="12h"]');
+          const opt6 = pSel.querySelector('option[value="6h"]');
+          if (opt24) opt24.disabled = remainMs < 86400000;
+          if (opt12) opt12.disabled = remainMs < 43200000;
+          if (opt6) opt6.disabled = remainMs < 21600000;
+          if (remainMs >= 86400000) pSel.value = '24h';
+          else if (remainMs >= 43200000) pSel.value = '12h';
+          else if (remainMs >= 21600000) pSel.value = '6h';
+          else pSel.value = '1h';
+        }
+      }
       openModal('modal-reflection-reminder');
     }
   }
@@ -3409,23 +3431,74 @@ function bindReflectionExtraEvents() {
     });
   }
 
+  // Failsafe: never allow loading overlay to stay stuck
+  setTimeout(() => {
+    const ov = document.getElementById('portal-loading-overlay');
+    if (ov) ov.classList.add('is-hidden');
+  }, 3500);
+
+  const chkEmail = document.getElementById('ref-remind-send-email');
+  const optsWrap = document.getElementById('ref-remind-options');
+  const presetSel = document.getElementById('ref-remind-preset');
+  const customWrap = document.getElementById('ref-remind-custom-wrap');
+  if (chkEmail && optsWrap) {
+    chkEmail.addEventListener('change', () => {
+      if (chkEmail.checked) optsWrap.classList.remove('hidden');
+      else optsWrap.classList.add('hidden');
+    });
+  }
+  if (presetSel && customWrap) {
+    presetSel.addEventListener('change', () => {
+      if (presetSel.value === 'custom') customWrap.classList.remove('hidden');
+      else customWrap.classList.add('hidden');
+    });
+  }
+
   const btnLater = document.getElementById('btn-ref-remind-later');
   if (btnLater) {
     btnLater.addEventListener('click', async () => {
       const sendEmail = document.getElementById('ref-remind-send-email')?.checked;
+      if (!sendEmail) {
+        closeModal('modal-reflection-reminder');
+        return;
+      }
+      const cfg = state.reflectionSettings || {};
+      const deadlineMs = Date.parse(cfg.deadlineIso || '2027-01-08T23:59:59+08:00');
+      const nowMs = Date.now();
+      let nextMs = nowMs + 86400000;
+      const preset = presetSel ? presetSel.value : '24h';
+      if (preset === '24h') nextMs = nowMs + 86400000;
+      else if (preset === '12h') nextMs = nowMs + 43200000;
+      else if (preset === '6h') nextMs = nowMs + 21600000;
+      else if (preset === '1h') nextMs = nowMs + 3600000;
+      else if (preset === 'custom') {
+        const val = document.getElementById('ref-remind-custom-time')?.value;
+        nextMs = val ? Date.parse(val) : NaN;
+      }
+      if (isNaN(nextMs) || nextMs <= nowMs) {
+        showToast('請選擇未來的提醒時間', 'error');
+        return;
+      }
+      if (!isNaN(deadlineMs) && nextMs >= deadlineMs) {
+        showToast('提醒時間不可超過截止時間（2027/1/8 23:59），請選擇較早的時間。', 'error');
+        return;
+      }
+      const frequency = document.getElementById('ref-remind-freq')?.value || 'once';
       closeModal('modal-reflection-reminder');
-      if (sendEmail && state.user && state.user.email) {
-        showToast('正在寄送提醒信至您的信箱...', 'info');
+      if (state.user && state.user.email) {
+        showToast('正在設定定時提醒排程...', 'info');
         try {
           await portalCloudRequest({
-            action: 'sendReflectionReminderEmail',
-            email: state.user.email,
+            action: 'scheduleReflectionReminder',
+            userId: state.user.id,
             userName: state.user.name,
-            deadlineText: '2027/1/8 23:59'
+            email: state.user.email,
+            nextSendIso: new Date(nextMs).toISOString(),
+            frequency
           });
-          showToast(`已寄送提醒信至 ${state.user.email}！`, 'success');
+          showToast(`已排程於 ${new Date(nextMs).toLocaleString('zh-TW')} 寄信提醒！`, 'success');
         } catch (err) {
-          showToast('提醒信寄送失敗：' + friendlyCloudError(err), 'error');
+          showToast('排程設定失敗：' + friendlyCloudError(err), 'error');
         }
       }
     });

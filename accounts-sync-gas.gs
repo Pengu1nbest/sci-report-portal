@@ -23,6 +23,8 @@ const GROUPS_SHEET = '報告資訊';
 const RATINGS_SHEET = '評分紀錄';
 const REFLECTIONS_SHEET = '期末心得';
 const REFLECTION_SETTINGS_SHEET = '心得設定';
+const REFLECTION_REMINDERS_SHEET = '心得提醒排程';
+const REFLECTION_REMINDER_HEADERS = ['學號', '姓名', '信箱', '下次寄信時間', '頻率', '狀態', '建立時間'];
 const MAX_UPLOAD_MB = 30;
 
 const GROUP_HEADERS = ['組別', '報告題目', '參考來源', '上傳檔案(JSON)', '最後更新'];
@@ -446,6 +448,38 @@ function doPost(e) {
       return jsonResponse({ success: true, portal: readPortalData() });
     }
 
+    // ---------- 期末心得：排程定時提醒信 ----------
+    if (action === 'scheduleReflectionReminder') {
+      const userId = String(payload.userId || '').trim();
+      const userName = String(payload.userName || '同學').trim();
+      const email = String(payload.email || '').trim();
+      const nextSendIso = String(payload.nextSendIso || '').trim();
+      const frequency = String(payload.frequency || 'once').trim(); // once | daily | every12h | every6h
+      if (!email || email.indexOf('@') === -1) throw new Error('無效的信箱');
+      const nextMs = Date.parse(nextSendIso);
+      const portalNow = readPortalData();
+      const deadlineMs = Date.parse((portalNow.reflectionSettings && portalNow.reflectionSettings.deadlineIso) || DEFAULT_REFLECTION_DEADLINE);
+      if (isNaN(nextMs)) throw new Error('提醒時間格式錯誤');
+      if (!isNaN(deadlineMs) && (deadlineMs - Date.now() < 3600000 || nextMs >= deadlineMs)) {
+        throw new Error('距離截止不到 1 小時或提醒時間已超過截止時間，無法設定提醒');
+      }
+
+      const nowIso = new Date().toISOString();
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTION_REMINDERS_SHEET, REFLECTION_REMINDER_HEADERS);
+        const values = sheet.getDataRange().getValues();
+        const rowData = [userId, userName, email, new Date(nextMs).toISOString(), frequency, 'active', nowIso];
+        for (let i = 1; i < values.length; i++) {
+          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
+            sheet.getRange(i + 1, 1, 1, rowData.length).setValues([rowData]);
+            return;
+          }
+        }
+        sheet.appendRow(rowData);
+      });
+      return jsonResponse({ success: true, scheduled: true });
+    }
+
     // ---------- 期末心得：寄送提醒信 ----------
     if (action === 'sendReflectionReminderEmail') {
       const email = String(payload.email || '').trim();
@@ -552,4 +586,45 @@ function handleAccountAction(action, payload) {
   }
 
   return jsonResponse({ success: false, error: '未知的操作類型: ' + action });
+}
+
+// ==================== 定時觸發：自動寄送已到期的心得提醒信 ====================
+// 請在 Apps Script 左側「觸發條件」新增時間驅動觸發：每小時執行一次 processDueReflectionReminders
+function processDueReflectionReminders() {
+  const ss = getSpreadsheet();
+  const sheet = ss.getSheetByName(REFLECTION_REMINDERS_SHEET);
+  if (!sheet) return;
+  const portal = readPortalData();
+  const deadlineMs = Date.parse((portal.reflectionSettings && portal.reflectionSettings.deadlineIso) || DEFAULT_REFLECTION_DEADLINE);
+  const submittedIds = new Set(
+    (portal.reflections || []).filter(r => r.status === 'submitted').map(r => String(r.userId).trim().toLowerCase())
+  );
+  const nowMs = Date.now();
+  const values = sheet.getDataRange().getValues();
+  const freqMsMap = { daily: 86400000, every12h: 43200000, every6h: 21600000 };
+
+  for (let i = 1; i < values.length; i++) {
+    const [userId, userName, email, nextSendStr, freq, status] = values[i];
+    if (String(status) !== 'active' || !email) continue;
+    const uid = String(userId || '').trim().toLowerCase();
+    if (submittedIds.has(uid) || (!isNaN(deadlineMs) && nowMs >= deadlineMs)) {
+      sheet.getRange(i + 1, 6).setValue('done');
+      continue;
+    }
+    const nextMs = Date.parse(nextSendStr);
+    if (isNaN(nextMs) || nowMs < nextMs) continue;
+
+    MailApp.sendEmail(
+      String(email).trim(),
+      '【科技文選】期末心得繳交提醒',
+      (userName || '同學') + ' 同學您好：\n\n提醒您尚未完成「科技文選」期末課程心得的撰寫與正式繳交。\n\n・繳交截止時間：2027/1/8 23:59\n・入口網站：https://pengu1nbest.github.io/sci-report-portal/\n\n請於截止時間前登入網站並進入「期末心得」分頁完成填寫與繳交！'
+    );
+
+    const step = freqMsMap[String(freq)] || 0;
+    if (step > 0 && (isNaN(deadlineMs) || nowMs + step < deadlineMs)) {
+      sheet.getRange(i + 1, 4).setValue(new Date(nowMs + step).toISOString());
+    } else {
+      sheet.getRange(i + 1, 6).setValue('done');
+    }
+  }
 }

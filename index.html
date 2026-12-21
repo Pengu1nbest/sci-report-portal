@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221e" />
+  <link rel="stylesheet" href="./styles.css?v=20261221f" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -947,13 +947,40 @@
           您目前尚未完成期末心得的撰寫與正式繳交！<br/>
           繳交截止時間為 <strong>2027/1/8 23:59</strong>，逾期將無法新增、修改或刪除。
         </p>
-        <label class="reflection-toggle-item" style="margin-bottom: 16px;">
-          <input type="checkbox" id="ref-remind-send-email" />
-          <div>
-            <strong>點選「下次提醒我」時，順便寄送提醒信到我的信箱</strong>
-            <div class="field-hint" id="ref-remind-email-hint">將寄送至您的學校信箱</div>
+        <div id="ref-remind-email-wrap" style="margin-bottom: 16px;">
+          <label class="reflection-toggle-item">
+            <input type="checkbox" id="ref-remind-send-email" />
+            <div>
+              <strong>開啟定時寄信提醒（預設 1 天後寄出）</strong>
+              <div class="field-hint" id="ref-remind-email-hint">將寄送至您的學校信箱</div>
+            </div>
+          </label>
+          <div id="ref-remind-options" class="hidden" style="margin-top: 10px; padding: 12px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 10px;">
+            <div class="form-group" style="margin:0;">
+              <label for="ref-remind-preset" style="font-size:12.5px;">下次寄信提醒時間</label>
+              <select id="ref-remind-preset">
+                <option value="24h">1 天後（24 小時後）</option>
+                <option value="12h">12 小時後</option>
+                <option value="6h">6 小時後</option>
+                <option value="1h">1 小時後</option>
+                <option value="custom">自訂日期與時間</option>
+              </select>
+            </div>
+            <div class="form-group hidden" id="ref-remind-custom-wrap" style="margin:0;">
+              <label for="ref-remind-custom-time" style="font-size:12.5px;">自訂提醒時間（不可超過截止時間）</label>
+              <input type="datetime-local" id="ref-remind-custom-time" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="ref-remind-freq" style="font-size:12.5px;">提醒頻率</label>
+              <select id="ref-remind-freq">
+                <option value="once">僅提醒一次</option>
+                <option value="daily">每天提醒一次（直到繳交或截止）</option>
+                <option value="every12h">每 12 小時提醒一次</option>
+                <option value="every6h">每 6 小時提醒一次</option>
+              </select>
+            </div>
           </div>
-        </label>
+        </div>
         <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
           <button type="button" class="btn btn-outline" id="btn-ref-remind-later">下次提醒我</button>
           <button type="button" class="btn btn-primary" id="btn-ref-go-now">✍️ 帶我到那邊</button>
@@ -1010,6 +1037,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221e"></script>
+  <script src="./app.js?v=20261221f"></script>
 </body>
 </html>
