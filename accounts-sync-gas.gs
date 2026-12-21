@@ -28,7 +28,7 @@ const MAX_UPLOAD_MB = 30;
 const GROUP_HEADERS = ['組別', '報告題目', '參考來源', '上傳檔案(JSON)', '最後更新'];
 const RATING_HEADERS = ['評分ID', '組別', '評分者信箱', '評分者姓名', '時間', '內容掌握', '簡報設計', '口語台風', '時間問答', '團隊表現', '總分', '評語'];
 const SCORE_KEYS = ['content', 'visuals', 'delivery', 'qna', 'teamwork'];
-const REFLECTION_HEADERS = ['學號', '姓名', '組別', '狀態', '字數', '心得內容', '最後更新時間'];
+const REFLECTION_HEADERS = ['學號', '姓名', '組別', '狀態', '字數', '心得內容', '最後更新時間', '總評分', '管理員評語'];
 const REFLECTION_SETTINGS_HEADERS = ['publicOpen', 'manualOpenAll', 'allowedUserIds', 'deadlineIso', 'updatedAt'];
 const DEFAULT_REFLECTION_DEADLINE = '2027-01-08T23:59:59+08:00';
 
@@ -144,7 +144,9 @@ function readPortalData() {
         status: String(r[3] || 'draft').trim(),
         charCount: Number(r[4]) || 0,
         content: String(r[5] || ''),
-        updatedAt: String(r[6] || '')
+        updatedAt: String(r[6] || ''),
+        score: r[7] !== '' && r[7] !== undefined ? Number(r[7]) : null,
+        adminComment: String(r[8] || '')
       });
     }
   }
@@ -383,14 +385,16 @@ function doPost(e) {
       withLock(() => {
         const sheet = getOrCreateSheet(REFLECTIONS_SHEET, REFLECTION_HEADERS);
         const values = sheet.getDataRange().getValues();
-        const rowData = [userId, userName, groupOrder, status, charCount, content, nowIso];
         for (let i = 1; i < values.length; i++) {
           if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
+            const existingScore = values[i][7] !== undefined ? values[i][7] : '';
+            const existingComment = values[i][8] !== undefined ? values[i][8] : '';
+            const rowData = [userId, userName, groupOrder, status, charCount, content, nowIso, existingScore, existingComment];
             sheet.getRange(i + 1, 1, 1, rowData.length).setValues([rowData]);
             return;
           }
         }
-        sheet.appendRow(rowData);
+        sheet.appendRow([userId, userName, groupOrder, status, charCount, content, nowIso, '', '']);
       });
       return jsonResponse({ success: true, portal: readPortalData() });
     }
@@ -419,6 +423,41 @@ function doPost(e) {
         }
       });
       return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
+    // ---------- 期末心得：管理員評分 ----------
+    if (action === 'gradeReflection') {
+      const userId = String(payload.userId || '').trim();
+      const scoreVal = payload.score === '' || payload.score === null || payload.score === undefined ? '' : Number(payload.score);
+      const adminComment = String(payload.adminComment || '').trim();
+      if (!userId) throw new Error('缺少學號');
+
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTIONS_SHEET, REFLECTION_HEADERS);
+        const values = sheet.getDataRange().getValues();
+        for (let i = 1; i < values.length; i++) {
+          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
+            sheet.getRange(i + 1, 8, 1, 2).setValues([[scoreVal, adminComment]]);
+            return;
+          }
+        }
+        throw new Error('找不到該學生的心得紀錄');
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
+    // ---------- 期末心得：寄送提醒信 ----------
+    if (action === 'sendReflectionReminderEmail') {
+      const email = String(payload.email || '').trim();
+      const userName = String(payload.userName || '同學').trim();
+      const deadlineText = String(payload.deadlineText || '2027/1/8 23:59');
+      if (!email || email.indexOf('@') === -1) throw new Error('無效的信箱');
+      MailApp.sendEmail(
+        email,
+        '【科技文選】期末心得繳交提醒',
+        userName + ' 同學您好：\n\n提醒您尚未完成「科技文選」期末課程心得的撰寫與繳交。\n\n・繳交截止時間：' + deadlineText + '\n・入口網站：https://pengu1nbest.github.io/sci-report-portal/\n\n請於截止時間前登入網站並進入「期末心得」分頁完成填寫與繳交！'
+      );
+      return jsonResponse({ success: true, sent: true });
     }
 
     // ---------- 期末心得：管理員更新開放設定 ----------

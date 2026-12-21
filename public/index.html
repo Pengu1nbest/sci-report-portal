@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221c" />
+  <link rel="stylesheet" href="./styles.css?v=20261221d" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -568,6 +568,18 @@
         </div>
 
         <div class="reflection-editor-body">
+          <div class="reflection-meta-strip">
+            <div class="reflection-countdown-box" id="reflection-countdown-box">
+              <span class="reflection-countdown-label">⏳ 距離截止（2027/1/8 23:59）還剩</span>
+              <strong class="reflection-countdown-val" id="reflection-countdown-val">計算中...</strong>
+            </div>
+            <div class="reflection-my-score-box" id="reflection-my-score-box">
+              <span class="reflection-score-label">🏆 我的心得總評分</span>
+              <strong class="reflection-score-val" id="reflection-my-score-val">尚未評分</strong>
+              <div class="field-hint hidden" id="reflection-my-score-comment"></div>
+            </div>
+          </div>
+
           <div id="reflection-locked-banner" class="reflection-locked-banner hidden">
             🔒 已超過截止時間（2027/1/8 23:59），目前停止新增、修改與刪除心得。如需補交請聯繫管理員開放權限。
           </div>
@@ -912,6 +924,36 @@
   <!-- Toast Notification -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Final Reflection Reminder Modal (Shown on visit if not yet written/submitted) -->
+  <div id="modal-reflection-reminder" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ref-remind-title">
+    <div class="modal-card" style="max-width: 460px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="ref-remind-title">⚠️ 期末心得尚未撰寫 / 繳交</h2>
+          <p class="modal-subtitle">作為期末成績評量依據，請於截止前完成</p>
+        </div>
+        <button class="modal-close" data-close-modal="modal-reflection-reminder" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="ref-remind-message" style="font-size: 14.5px; line-height: 1.7; color: var(--text-primary); margin-bottom: 14px;">
+          您目前尚未完成期末心得的撰寫與正式繳交！<br/>
+          繳交截止時間為 <strong>2027/1/8 23:59</strong>，逾期將無法新增、修改或刪除。
+        </p>
+        <label class="reflection-toggle-item" style="margin-bottom: 16px;">
+          <input type="checkbox" id="ref-remind-send-email" />
+          <div>
+            <strong>點選「下次提醒我」時，順便寄送提醒信到我的信箱</strong>
+            <div class="field-hint" id="ref-remind-email-hint">將寄送至您的學校信箱</div>
+          </div>
+        </label>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="btn-ref-remind-later">下次提醒我</button>
+          <button type="button" class="btn btn-primary" id="btn-ref-go-now">✍️ 帶我到那邊</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Drawer Menu -->
   <div id="mobile-drawer-overlay" class="mobile-drawer-overlay hidden"></div>
   <aside id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
@@ -960,6 +1002,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221c"></script>
+  <script src="./app.js?v=20261221d"></script>
 </body>
 </html>

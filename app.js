@@ -2937,7 +2937,7 @@ function openMobileMenu() {
     if (btn.classList.contains('hidden')) return;
     const item = document.createElement('button');
     item.type = 'button';
-    item.className = 'mobile-drawer-item' + (btn.classList.contains('active') ? ' active' : '');
+    item.className = 'mobile-drawer-item' + (btn.classList.contains('active') ? ' active' : '') + (btn.classList.contains('tab-btn-blink-yellow') ? ' tab-btn-blink-yellow' : '');
     const svg = btn.querySelector('svg');
     item.innerHTML = (svg ? svg.outerHTML : '') + `<span>${escapeHtml(getTabLabel(btn))}</span>`;
     item.addEventListener('click', () => {
@@ -3172,6 +3172,12 @@ function renderReflectionTab() {
                   </div>
                 </div>
                 <div class="reflection-item-content">${escapeHtml(r.content || '')}</div>
+                <div class="reflection-grade-bar">
+                  <label style="font-size:12.5px; font-weight:600;">總評分：</label>
+                  <input type="number" min="0" max="100" step="0.5" id="ref-grade-score-${escapeAttr(r.userId)}" value="${r.score !== null && r.score !== undefined ? escapeAttr(String(r.score)) : ''}" placeholder="0~100" />
+                  <input type="text" id="ref-grade-cmt-${escapeAttr(r.userId)}" value="${escapeAttr(r.adminComment || '')}" placeholder="管理員評語（選填）..." />
+                  <button type="button" class="btn btn-primary btn-sm" onclick="saveReflectionGrade('${escapeAttr(r.userId)}')">儲存評分</button>
+                </div>
               </div>
             `)
             .join('')
@@ -3180,6 +3186,8 @@ function renderReflectionTab() {
       adminListCard.classList.add('hidden');
     }
   }
+  updateReflectionScoreAndBlink();
+  updateReflectionCountdown();
 }
 
 function initReflectionEvents() {
@@ -3271,4 +3279,158 @@ function initReflectionEvents() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', initReflectionEvents);
+
+// ==================== REFLECTION COUNTDOWN, GRADING, BLINK & REMINDER ====================
+let reflectionCountdownTimer = null;
+let reflectionReminderShownThisVisit = false;
+
+function updateReflectionCountdown() {
+  const box = document.getElementById('reflection-countdown-box');
+  const valEl = document.getElementById('reflection-countdown-val');
+  if (!box || !valEl) return;
+  const cfg = state.reflectionSettings || {};
+  const deadlineMs = Date.parse(cfg.deadlineIso || '2027-01-08T23:59:59+08:00');
+  if (isNaN(deadlineMs)) {
+    valEl.textContent = '2027/1/8 23:59';
+    return;
+  }
+  const diff = deadlineMs - Date.now();
+  if (diff <= 0) {
+    box.classList.add('is-expired');
+    valEl.textContent = '已截止（2027/1/8 23:59）';
+    return;
+  }
+  box.classList.remove('is-expired');
+  const days = Math.floor(diff / 86400000);
+  const hrs = Math.floor((diff % 86400000) / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  valEl.textContent = `${days} 天 ${String(hrs).padStart(2, '0')} 時 ${String(mins).padStart(2, '0')} 分 ${String(secs).padStart(2, '0')} 秒`;
+}
+
+function startReflectionCountdown() {
+  updateReflectionCountdown();
+  if (!reflectionCountdownTimer) {
+    reflectionCountdownTimer = setInterval(updateReflectionCountdown, 1000);
+  }
+}
+
+function updateReflectionScoreAndBlink() {
+  if (!state.user) return;
+  const uid = String(state.user.id || '').trim().toLowerCase();
+  const mine = (state.reflections || []).find(r => String(r.userId || '').trim().toLowerCase() === uid);
+
+  // Own score box
+  const scoreVal = document.getElementById('reflection-my-score-val');
+  const scoreCmt = document.getElementById('reflection-my-score-comment');
+  if (scoreVal) {
+    if (mine && mine.score !== null && mine.score !== undefined && mine.score !== '') {
+      scoreVal.textContent = `${mine.score} 分`;
+    } else {
+      scoreVal.textContent = '尚未評分';
+    }
+  }
+  if (scoreCmt) {
+    if (mine && mine.adminComment) {
+      scoreCmt.textContent = `評語：${mine.adminComment}`;
+      scoreCmt.classList.remove('hidden');
+    } else {
+      scoreCmt.classList.add('hidden');
+    }
+  }
+
+  // Update submit button wording when already submitted
+  const btnSubmit = document.getElementById('btn-reflection-submit');
+  if (btnSubmit) {
+    btnSubmit.textContent = mine && mine.status === 'submitted' ? '✅ 更新已繳交心得' : '✅ 正式繳交心得';
+  }
+
+  // Yellow blinking on tab button if not yet officially submitted
+  const navTab = document.getElementById('nav-tab-reflection');
+  const canView = isUserAdmin() || Boolean(state.reflectionSettings && state.reflectionSettings.publicOpen);
+  const needsAction = canView && (!mine || mine.status !== 'submitted');
+  if (navTab) {
+    if (needsAction) navTab.classList.add('tab-btn-blink-yellow');
+    else navTab.classList.remove('tab-btn-blink-yellow');
+  }
+
+  // Show reminder popup once per visit if user hasn't started writing/submitting
+  if (!reflectionReminderShownThisVisit && needsAction && state.user.id !== 'teacher') {
+    const pwdModal = document.getElementById('modal-password-policy');
+    const pwdOpen = pwdModal && !pwdModal.classList.contains('hidden');
+    if (!pwdOpen) {
+      reflectionReminderShownThisVisit = true;
+      const msgEl = document.getElementById('ref-remind-message');
+      if (msgEl) {
+        msgEl.innerHTML = mine && mine.status === 'draft'
+          ? '您的期末心得目前僅儲存為<strong>草稿</strong>，尚未正式繳交！<br/>繳交截止時間為 <strong>2027/1/8 23:59</strong>，逾期將無法新增、修改或刪除。'
+          : '您目前<strong>尚未開始撰寫與繳交</strong>期末心得！<br/>繳交截止時間為 <strong>2027/1/8 23:59</strong>，逾期將無法新增、修改或刪除。';
+      }
+      const emailHint = document.getElementById('ref-remind-email-hint');
+      if (emailHint && state.user.email) {
+        emailHint.textContent = `將寄送至：${state.user.email}`;
+      }
+      openModal('modal-reflection-reminder');
+    }
+  }
+}
+
+window.saveReflectionGrade = async function (userId) {
+  if (!isUserAdmin()) return;
+  const scoreEl = document.getElementById(`ref-grade-score-${userId}`);
+  const cmtEl = document.getElementById(`ref-grade-cmt-${userId}`);
+  const score = scoreEl ? scoreEl.value.trim() : '';
+  const adminComment = cmtEl ? cmtEl.value.trim() : '';
+  if (score !== '' && (isNaN(Number(score)) || Number(score) < 0 || Number(score) > 100)) {
+    showToast('請輸入 0～100 之間的數字分數', 'error');
+    return;
+  }
+  try {
+    await portalCloudRequest({ action: 'gradeReflection', userId, score, adminComment });
+    renderReflectionTab();
+    showToast(`已儲存學號 ${userId} 的心得評分！`, 'success');
+  } catch (err) {
+    showToast('評分儲存失敗：' + friendlyCloudError(err), 'error');
+  }
+};
+
+function bindReflectionExtraEvents() {
+  startReflectionCountdown();
+
+  const btnGoNow = document.getElementById('btn-ref-go-now');
+  if (btnGoNow) {
+    btnGoNow.addEventListener('click', () => {
+      closeModal('modal-reflection-reminder');
+      const refTab = document.getElementById('nav-tab-reflection');
+      if (refTab) refTab.click();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  const btnLater = document.getElementById('btn-ref-remind-later');
+  if (btnLater) {
+    btnLater.addEventListener('click', async () => {
+      const sendEmail = document.getElementById('ref-remind-send-email')?.checked;
+      closeModal('modal-reflection-reminder');
+      if (sendEmail && state.user && state.user.email) {
+        showToast('正在寄送提醒信至您的信箱...', 'info');
+        try {
+          await portalCloudRequest({
+            action: 'sendReflectionReminderEmail',
+            email: state.user.email,
+            userName: state.user.name,
+            deadlineText: '2027/1/8 23:59'
+          });
+          showToast(`已寄送提醒信至 ${state.user.email}！`, 'success');
+        } catch (err) {
+          showToast('提醒信寄送失敗：' + friendlyCloudError(err), 'error');
+        }
+      }
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initReflectionEvents();
+  bindReflectionExtraEvents();
+});
