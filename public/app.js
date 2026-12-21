@@ -3949,19 +3949,9 @@ function openReflectionReminderManual() {
     showToast('距離截止時間已不足 1 小時，無法設定寄信提醒。', 'info');
     return;
   }
-  const emailWrap = document.getElementById('ref-remind-email-wrap');
-  const btnLaterEl = document.getElementById('btn-ref-remind-later');
-  const chk = document.getElementById('ref-remind-send-email');
-  const opts = document.getElementById('ref-remind-options');
-  if (emailWrap) emailWrap.classList.remove('hidden');
-  if (btnLaterEl) btnLaterEl.classList.remove('hidden');
-  if (chk) chk.checked = true;
-  if (opts) opts.classList.remove('hidden');
-  const emailHint = document.getElementById('ref-remind-email-hint');
-  if (emailHint && state.user.email) emailHint.textContent = `將寄送至：${state.user.email}`;
-  if (typeof configureCustomReminderPresets === 'function') configureCustomReminderPresets(remainMs);
-  renderCurrentReminderBox();
-  openModal('modal-reflection-reminder');
+  if (typeof resetManageReminderForm === 'function') resetManageReminderForm(remainMs);
+  if (typeof renderManageRemindersModalList === 'function') renderManageRemindersModalList();
+  openModal('modal-manage-reminders');
 }
 
 function renderDevIssuesList() {
@@ -4150,7 +4140,7 @@ function renderCurrentReminderBox() {
         return `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px; background:#ffffff; border:1px solid #ccfbf1; border-radius:6px;">
             <span style="font-size:12.5px; color:#0f766e;">${dtStr}（${freqLabels[rem.frequency] || '僅提醒一次'}）${isPast ? ' · <em>即將寄出</em>' : ''}</span>
-            <button type="button" class="btn-danger-sm" style="font-size:11.5px; padding:3px 8px; flex-shrink:0;" onclick="cancelSingleReminder('${escapeAttr(rem.createdAt || '')}', '${escapeAttr(rem.nextSendIso || '')}')">取消</button>
+            <button type="button" class="btn-danger-sm" style="font-size:11.5px; padding:3px 8px; flex-shrink:0;" onclick="event.stopPropagation(); cancelSingleReminder('${escapeAttr(rem.createdAt || '')}', '${escapeAttr(rem.nextSendIso || '')}', this)">取消</button>
           </div>`;
       })
       .join('');
@@ -4160,8 +4150,12 @@ function renderCurrentReminderBox() {
   }
 }
 
-window.cancelSingleReminder = async function (createdAt, nextSendIso) {
+window.cancelSingleReminder = async function (createdAt, nextSendIso, btnEl) {
   if (!state.user) return;
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '取消中...';
+  }
   try {
     await portalCloudRequest({
       action: 'cancelReflectionReminder',
@@ -4170,8 +4164,297 @@ window.cancelSingleReminder = async function (createdAt, nextSendIso) {
       nextSendIso
     });
     renderCurrentReminderBox();
+    if (typeof renderManageRemindersModalList === 'function') renderManageRemindersModalList();
     showToast('已取消該筆定時寄信提醒', 'success');
   } catch (err) {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = '取消';
+    }
     showToast('取消失敗：' + friendlyCloudError(err), 'error');
   }
 };
+
+// ==================== MANAGE REMINDERS MODAL (ADD / EDIT / CANCEL) ====================
+const mgrDtState = {
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth(),
+  selYear: new Date().getFullYear(),
+  selMonth: new Date().getMonth(),
+  selDay: new Date().getDate(),
+  hour: 12,
+  minute: 0
+};
+let editingReminderTarget = null; // { createdAt, nextSendIso } or null
+
+function getMgrCustomDateMs() {
+  return new Date(mgrDtState.selYear, mgrDtState.selMonth, mgrDtState.selDay, mgrDtState.hour, mgrDtState.minute, 0, 0).getTime();
+}
+
+function setMgrSelectValue(containerId, hiddenId, value) {
+  const wrap = document.getElementById(containerId);
+  const hidden = document.getElementById(hiddenId);
+  if (!wrap || !hidden) return;
+  const opt = wrap.querySelector(`.custom-select-opt[data-value="${value}"]`);
+  if (!opt || opt.disabled) return;
+  hidden.value = value;
+  wrap.querySelectorAll('.custom-select-opt').forEach(b => b.classList.remove('selected'));
+  opt.classList.add('selected');
+  const lbl = wrap.querySelector('.custom-select-label');
+  if (lbl) lbl.textContent = opt.textContent.trim();
+  if (hiddenId === 'mgr-remind-preset') {
+    const cWrap = document.getElementById('mgr-remind-custom-wrap');
+    if (cWrap) {
+      if (value === 'custom') {
+        cWrap.classList.remove('hidden');
+        renderMgrDtCalendar();
+      } else {
+        cWrap.classList.add('hidden');
+      }
+    }
+  }
+}
+
+function renderMgrDtCalendar() {
+  const grid = document.getElementById('mgr-cdt-days-grid');
+  const label = document.getElementById('mgr-cdt-month-label');
+  const hrEl = document.getElementById('mgr-cdt-hr-val');
+  const minEl = document.getElementById('mgr-cdt-min-val');
+  const prevEl = document.getElementById('mgr-cdt-preview');
+  if (!grid || !label) return;
+
+  const y = mgrDtState.viewYear;
+  const m = mgrDtState.viewMonth;
+  label.textContent = `${y} 年 ${m + 1} 月`;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const cfg = state.reflectionSettings || {};
+  const dlDate = new Date(Date.parse(cfg.deadlineIso || '2027-01-08T23:59:59+08:00'));
+  const dlDayEnd = new Date(dlDate.getFullYear(), dlDate.getMonth(), dlDate.getDate(), 23, 59, 59);
+
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  let html = '';
+  for (let i = 0; i < firstDow; i++) html += '<span></span>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const cellDate = new Date(y, m, d);
+    const disabled = cellDate < today || cellDate > dlDayEnd;
+    const isSel = y === mgrDtState.selYear && m === mgrDtState.selMonth && d === mgrDtState.selDay;
+    html += `<button type="button" class="cdt-day${isSel ? ' selected' : ''}" data-day="${d}" ${disabled ? 'disabled' : ''}>${d}</button>`;
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('.cdt-day:not(:disabled)').forEach(btn => {
+    btn.addEventListener('click', () => {
+      mgrDtState.selYear = y;
+      mgrDtState.selMonth = m;
+      mgrDtState.selDay = Number(btn.getAttribute('data-day'));
+      renderMgrDtCalendar();
+    });
+  });
+
+  if (hrEl) hrEl.textContent = String(mgrDtState.hour).padStart(2, '0');
+  if (minEl) minEl.textContent = String(mgrDtState.minute).padStart(2, '0');
+  if (prevEl) {
+    const dt = new Date(getMgrCustomDateMs());
+    prevEl.textContent = `預計提醒：${dt.getFullYear()}/${dt.getMonth() + 1}/${dt.getDate()} ${String(mgrDtState.hour).padStart(2, '0')}:${String(mgrDtState.minute).padStart(2, '0')}`;
+  }
+}
+
+function resetManageReminderForm(remainMs) {
+  editingReminderTarget = null;
+  document.getElementById('manage-rem-mode-title').textContent = '➕ 新增提醒';
+  document.getElementById('btn-manage-rem-reset-mode')?.classList.add('hidden');
+  document.getElementById('btn-manage-rem-submit').textContent = '確認新增';
+
+  const cfgRem = state.reflectionSettings || {};
+  const dlMs = Date.parse(cfgRem.deadlineIso || '2027-01-08T23:59:59+08:00');
+  const rem = typeof remainMs === 'number' ? remainMs : (isNaN(dlMs) ? 86400000 * 10 : dlMs - Date.now());
+  const wrap = document.getElementById('cs-mgr-preset');
+  if (wrap) {
+    const setDis = (v, dis) => { const b = wrap.querySelector(`.custom-select-opt[data-value="${v}"]`); if (b) b.disabled = dis; };
+    setDis('24h', rem < 86400000);
+    setDis('12h', rem < 43200000);
+    setDis('6h', rem < 21600000);
+    if (rem >= 86400000) setMgrSelectValue('cs-mgr-preset', 'mgr-remind-preset', '24h');
+    else if (rem >= 43200000) setMgrSelectValue('cs-mgr-preset', 'mgr-remind-preset', '12h');
+    else if (rem >= 21600000) setMgrSelectValue('cs-mgr-preset', 'mgr-remind-preset', '6h');
+    else setMgrSelectValue('cs-mgr-preset', 'mgr-remind-preset', '1h');
+  }
+  setMgrSelectValue('cs-mgr-freq', 'mgr-remind-freq', 'once');
+  renderManageRemindersModalList();
+}
+
+window.selectReminderForEdit = function (createdAt, nextSendIso, frequency) {
+  editingReminderTarget = { createdAt, nextSendIso };
+  document.getElementById('manage-rem-mode-title').textContent = '✏️ 修改已選取的提醒';
+  document.getElementById('btn-manage-rem-reset-mode')?.classList.remove('hidden');
+  document.getElementById('btn-manage-rem-submit').textContent = '確認修改';
+
+  const dt = new Date(Date.parse(nextSendIso));
+  if (!isNaN(dt.getTime())) {
+    mgrDtState.viewYear = mgrDtState.selYear = dt.getFullYear();
+    mgrDtState.viewMonth = mgrDtState.selMonth = dt.getMonth();
+    mgrDtState.selDay = dt.getDate();
+    mgrDtState.hour = dt.getHours();
+    mgrDtState.minute = Math.floor(dt.getMinutes() / 15) * 15;
+  }
+  setMgrSelectValue('cs-mgr-preset', 'mgr-remind-preset', 'custom');
+  setMgrSelectValue('cs-mgr-freq', 'mgr-remind-freq', frequency || 'once');
+  renderManageRemindersModalList();
+};
+
+function renderManageRemindersModalList() {
+  const wrap = document.getElementById('manage-rem-list-wrap');
+  const listEl = document.getElementById('manage-rem-list');
+  if (!wrap || !listEl || !state.user) return;
+  const uid = String(state.user.id || '').trim().toLowerCase();
+  const rems = (state.reflectionReminders || [])
+    .filter(r => String(r.userId || '').trim().toLowerCase() === uid && r.status === 'active' && !isNaN(Date.parse(r.nextSendIso)))
+    .sort((a, b) => Date.parse(a.nextSendIso) - Date.parse(b.nextSendIso));
+
+  if (rems.length > 0) {
+    const freqLabels = { once: '僅提醒一次', daily: '每天一次', every12h: '每 12 小時一次', every6h: '每 6 小時一次' };
+    listEl.innerHTML = rems
+      .map(rem => {
+        const dtStr = new Date(rem.nextSendIso).toLocaleString('zh-TW');
+        const isPast = Date.parse(rem.nextSendIso) <= Date.now();
+        const isSel =
+          editingReminderTarget &&
+          editingReminderTarget.createdAt === (rem.createdAt || '') &&
+          editingReminderTarget.nextSendIso === (rem.nextSendIso || '');
+        return `
+          <div class="rem-row-item ${isSel ? 'is-selected' : ''}" onclick="selectReminderForEdit('${escapeAttr(rem.createdAt || '')}', '${escapeAttr(rem.nextSendIso || '')}', '${escapeAttr(rem.frequency || 'once')}')">
+            <span style="font-size:12.5px; color:#0f766e;">${dtStr}（${freqLabels[rem.frequency] || '僅提醒一次'}）${isPast ? ' · <em>即將寄出</em>' : ''}</span>
+            <button type="button" class="btn-danger-sm" style="font-size:11.5px; padding:3px 8px; flex-shrink:0;" onclick="event.stopPropagation(); cancelSingleReminder('${escapeAttr(rem.createdAt || '')}', '${escapeAttr(rem.nextSendIso || '')}', this)">取消</button>
+          </div>`;
+      })
+      .join('');
+    wrap.classList.remove('hidden');
+  } else {
+    wrap.classList.add('hidden');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const tmr = new Date(Date.now() + 86400000);
+  mgrDtState.viewYear = mgrDtState.selYear = tmr.getFullYear();
+  mgrDtState.viewMonth = mgrDtState.selMonth = tmr.getMonth();
+  mgrDtState.selDay = tmr.getDate();
+  mgrDtState.hour = tmr.getHours();
+  mgrDtState.minute = 0;
+
+  [['cs-mgr-preset', 'mgr-remind-preset'], ['cs-mgr-freq', 'mgr-remind-freq']].forEach(([cid, hid]) => {
+    const wrap = document.getElementById(cid);
+    if (!wrap) return;
+    const trig = wrap.querySelector('.custom-select-trigger');
+    const menu = wrap.querySelector('.custom-select-menu');
+    trig.addEventListener('click', e => {
+      e.stopPropagation();
+      const isOpen = wrap.classList.contains('open');
+      document.querySelectorAll('.custom-select.open').forEach(el => {
+        el.classList.remove('open');
+        el.querySelector('.custom-select-menu')?.classList.add('hidden');
+      });
+      if (!isOpen) {
+        wrap.classList.add('open');
+        menu.classList.remove('hidden');
+      }
+    });
+    wrap.querySelectorAll('.custom-select-opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        if (opt.disabled) return;
+        setMgrSelectValue(cid, hid, opt.getAttribute('data-value'));
+        wrap.classList.remove('open');
+        menu.classList.add('hidden');
+      });
+    });
+  });
+
+  document.getElementById('mgr-cdt-prev-month')?.addEventListener('click', () => {
+    mgrDtState.viewMonth -= 1;
+    if (mgrDtState.viewMonth < 0) { mgrDtState.viewMonth = 11; mgrDtState.viewYear -= 1; }
+    renderMgrDtCalendar();
+  });
+  document.getElementById('mgr-cdt-next-month')?.addEventListener('click', () => {
+    mgrDtState.viewMonth += 1;
+    if (mgrDtState.viewMonth > 11) { mgrDtState.viewMonth = 0; mgrDtState.viewYear += 1; }
+    renderMgrDtCalendar();
+  });
+  document.getElementById('mgr-cdt-hr-minus')?.addEventListener('click', () => {
+    mgrDtState.hour = (mgrDtState.hour + 23) % 24;
+    renderMgrDtCalendar();
+  });
+  document.getElementById('mgr-cdt-hr-plus')?.addEventListener('click', () => {
+    mgrDtState.hour = (mgrDtState.hour + 1) % 24;
+    renderMgrDtCalendar();
+  });
+  document.getElementById('mgr-cdt-min-minus')?.addEventListener('click', () => {
+    mgrDtState.minute = (mgrDtState.minute + 45) % 60;
+    renderMgrDtCalendar();
+  });
+  document.getElementById('mgr-cdt-min-plus')?.addEventListener('click', () => {
+    mgrDtState.minute = (mgrDtState.minute + 15) % 60;
+    renderMgrDtCalendar();
+  });
+
+  document.getElementById('btn-manage-rem-reset-mode')?.addEventListener('click', () => resetManageReminderForm());
+
+  document.getElementById('btn-manage-rem-submit')?.addEventListener('click', async () => {
+    if (!state.user || !state.user.email) return;
+    const cfg = state.reflectionSettings || {};
+    const deadlineMs = Date.parse(cfg.deadlineIso || '2027-01-08T23:59:59+08:00');
+    const nowMs = Date.now();
+    const preset = document.getElementById('mgr-remind-preset')?.value || '24h';
+    let nextMs = nowMs + 86400000;
+    if (preset === '24h') nextMs = nowMs + 86400000;
+    else if (preset === '12h') nextMs = nowMs + 43200000;
+    else if (preset === '6h') nextMs = nowMs + 21600000;
+    else if (preset === '1h') nextMs = nowMs + 3600000;
+    else if (preset === 'custom') nextMs = getMgrCustomDateMs();
+
+    if (isNaN(nextMs) || nextMs <= nowMs) {
+      showToast('請選擇未來的提醒時間', 'error');
+      return;
+    }
+    if (!isNaN(deadlineMs) && nextMs >= deadlineMs) {
+      showToast('提醒時間不可超過截止時間（2027/1/8 23:59）', 'error');
+      return;
+    }
+
+    const frequency = document.getElementById('mgr-remind-freq')?.value || 'once';
+    const btn = document.getElementById('btn-manage-rem-submit');
+    const isEdit = Boolean(editingReminderTarget);
+    btn.disabled = true;
+    btn.textContent = isEdit ? '修改中...' : '新增中...';
+    try {
+      if (isEdit) {
+        await portalCloudRequest({
+          action: 'updateReflectionReminder',
+          userId: state.user.id,
+          origCreatedAt: editingReminderTarget.createdAt,
+          origNextSendIso: editingReminderTarget.nextSendIso,
+          nextSendIso: new Date(nextMs).toISOString(),
+          frequency
+        });
+        showToast(`已更新提醒時間為 ${new Date(nextMs).toLocaleString('zh-TW')}！`, 'success');
+      } else {
+        await portalCloudRequest({
+          action: 'scheduleReflectionReminder',
+          userId: state.user.id,
+          userName: state.user.name,
+          email: state.user.email,
+          nextSendIso: new Date(nextMs).toISOString(),
+          frequency
+        });
+        showToast(`已新增提醒：${new Date(nextMs).toLocaleString('zh-TW')}！`, 'success');
+      }
+      resetManageReminderForm();
+    } catch (err) {
+      showToast((isEdit ? '修改失敗：' : '新增失敗：') + friendlyCloudError(err), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = editingReminderTarget ? '確認修改' : '確認新增';
+    }
+  });
+});

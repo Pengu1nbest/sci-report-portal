@@ -3543,3 +3543,26 @@ body.drawer-open {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.rem-row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #ffffff;
+  border: 1.5px solid #ccfbf1;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.rem-row-item:hover {
+  border-color: var(--accent);
+  background: #f0fdfa;
+}
+
+.rem-row-item.is-selected {
+  border-color: var(--accent);
+  background: #ccfbf1;
+}

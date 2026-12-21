@@ -516,6 +516,37 @@ function doPost(e) {
       return jsonResponse({ success: true, scheduled: true, portal: readPortalData() });
     }
 
+    // ---------- 期末心得：修改定時提醒排程 ----------
+    if (action === 'updateReflectionReminder') {
+      const userId = String(payload.userId || '').trim().toLowerCase();
+      const origCreatedAt = String(payload.origCreatedAt || '').trim();
+      const origNextSendIso = String(payload.origNextSendIso || '').trim();
+      const nextSendIso = String(payload.nextSendIso || '').trim();
+      const frequency = String(payload.frequency || 'once').trim();
+      const nextMs = Date.parse(nextSendIso);
+      const portalNow = readPortalData();
+      const deadlineMs = Date.parse((portalNow.reflectionSettings && portalNow.reflectionSettings.deadlineIso) || DEFAULT_REFLECTION_DEADLINE);
+      if (isNaN(nextMs)) throw new Error('提醒時間格式錯誤');
+      if (!isNaN(deadlineMs) && (deadlineMs - Date.now() < 3600000 || nextMs >= deadlineMs)) {
+        throw new Error('距離截止不到 1 小時或提醒時間已超過截止時間，無法設定提醒');
+      }
+
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTION_REMINDERS_SHEET, REFLECTION_REMINDER_HEADERS);
+        const values = sheet.getDataRange().getDisplayValues();
+        for (let i = 1; i < values.length; i++) {
+          const rowUid = String(values[i][0] || '').trim().toLowerCase();
+          if (rowUid !== userId) continue;
+          if (origCreatedAt && String(values[i][6] || '').trim() !== origCreatedAt) continue;
+          if (!origCreatedAt && origNextSendIso && String(values[i][3] || '').trim() !== origNextSendIso) continue;
+          sheet.getRange(i + 1, 4, 1, 2).setValues([[new Date(nextMs).toISOString(), frequency]]);
+          return;
+        }
+        throw new Error('找不到要修改的提醒排程');
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
     // ---------- 期末心得：取消定時提醒排程 ----------
     if (action === 'cancelReflectionReminder') {
       const userId = String(payload.userId || '').trim().toLowerCase();
