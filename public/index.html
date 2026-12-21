@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221h" />
+  <link rel="stylesheet" href="./styles.css?v=20261221i" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -546,9 +546,12 @@
               </div>
             </label>
           </div>
-          <div class="form-group" style="margin-top: 12px;">
-            <label for="ref-cfg-allowed-ids">指定開放成員學號（超過截止時間仍允許填寫/修改，以逗號或空白分隔）</label>
-            <input type="text" id="ref-cfg-allowed-ids" placeholder="例如：25101101, 25101113" />
+          <div class="ref-allowed-accordion" style="margin-top: 12px;">
+            <button type="button" class="ref-accordion-toggle" id="btn-toggle-allowed-list" aria-expanded="false">
+              <span id="ref-allowed-count-label">👥 指定開放成員名單（已勾選 0 人）— 測試階段公開與截止後特例共用</span>
+              <span class="ref-accordion-arrow" id="ref-accordion-arrow">▾</span>
+            </button>
+            <div id="ref-allowed-checkbox-list" class="ref-allowed-checkbox-list hidden"></div>
           </div>
           <div style="display:flex; justify-content:flex-end; margin-top: 10px;">
             <button type="button" class="btn btn-primary btn-sm" id="btn-save-reflection-settings">💾 儲存開放設定並同步雲端</button>
@@ -1021,6 +1024,34 @@
     </div>
   </div>
 
+  <!-- Admin Grade Reflection Popup Modal -->
+  <div id="modal-grade-reflection" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="grade-ref-title">
+    <div class="modal-card" style="max-width: 420px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="grade-ref-title">✏️ 期末心得評分</h2>
+          <p class="modal-subtitle" id="grade-ref-subtitle"></p>
+        </div>
+        <button class="modal-close" data-close-modal="modal-grade-reflection" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="grade-ref-userid" value="" />
+        <div class="form-group">
+          <label for="grade-ref-score-input">心得總評分（0～100 分）</label>
+          <input type="number" id="grade-ref-score-input" min="0" max="100" step="0.5" placeholder="例如：90" />
+        </div>
+        <div class="form-group">
+          <label for="grade-ref-comment-input">管理員評語（選填）</label>
+          <textarea id="grade-ref-comment-input" rows="3" placeholder="輸入給同學的心得回饋或評語..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+          <button type="button" class="btn btn-outline" data-close-modal="modal-grade-reflection">取消</button>
+          <button type="button" class="btn btn-primary" id="btn-confirm-grade-reflection">確認送出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Drawer Menu -->
   <div id="mobile-drawer-overlay" class="mobile-drawer-overlay hidden"></div>
   <aside id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
@@ -1069,6 +1100,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221h"></script>
+  <script src="./app.js?v=20261221i"></script>
 </body>
 </html>

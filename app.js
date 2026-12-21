@@ -606,7 +606,11 @@ function updateUserTopbar() {
       const refPanel = document.getElementById('tab-reflection');
       if (refTabBadge) refTabBadge.classList.add('hidden');
       if (refNavTab) {
-        if (state.reflectionSettings && state.reflectionSettings.publicOpen) {
+        const uidNow = String(state.user.id || '').trim().toLowerCase();
+        const isWhitelisted = ((state.reflectionSettings && state.reflectionSettings.allowedUserIds) || []).some(
+          x => String(x).trim().toLowerCase() === uidNow
+        );
+        if ((state.reflectionSettings && state.reflectionSettings.publicOpen) || isWhitelisted) {
           refNavTab.classList.remove('hidden');
         } else {
           refNavTab.classList.add('hidden');
@@ -3127,7 +3131,7 @@ function renderReflectionTab() {
       adminPanel.classList.remove('hidden');
       document.getElementById('ref-cfg-public-open').checked = Boolean(cfg.publicOpen);
       document.getElementById('ref-cfg-manual-open').checked = Boolean(cfg.manualOpenAll);
-      document.getElementById('ref-cfg-allowed-ids').value = (cfg.allowedUserIds || []).join(', ');
+      renderReflectionAllowedCheckboxes(cfg.allowedUserIds || []);
       const pill = document.getElementById('reflection-public-pill');
       const desc = document.getElementById('reflection-admin-mode-desc');
       if (cfg.publicOpen) {
@@ -3213,11 +3217,17 @@ function renderReflectionTab() {
                   </div>
                 </div>
                 <div class="reflection-item-content">${escapeHtml(r.content || '')}</div>
-                <div class="reflection-grade-bar">
-                  <label style="font-size:12.5px; font-weight:600;">總評分：</label>
-                  <input type="number" min="0" max="100" step="0.5" id="ref-grade-score-${escapeAttr(r.userId)}" value="${r.score !== null && r.score !== undefined ? escapeAttr(String(r.score)) : ''}" placeholder="0~100" />
-                  <input type="text" id="ref-grade-cmt-${escapeAttr(r.userId)}" value="${escapeAttr(r.adminComment || '')}" placeholder="管理員評語（選填）..." />
-                  <button type="button" class="btn btn-primary btn-sm" onclick="saveReflectionGrade('${escapeAttr(r.userId)}')">儲存評分</button>
+                <div class="reflection-grade-summary">
+                  <div style="font-size:13px;">
+                    ${
+                      r.score !== null && r.score !== undefined && r.score !== ''
+                        ? `<strong style="color:#b45309;">🏆 總評分：${r.score} 分</strong>${r.adminComment ? `<span class="field-hint" style="margin-left:8px;">評語：${escapeHtml(r.adminComment)}</span>` : ''}`
+                        : '<span class="field-hint">尚未評分</span>'
+                    }
+                  </div>
+                  <button type="button" class="btn ${r.score !== null && r.score !== undefined && r.score !== '' ? 'btn-outline' : 'btn-primary'} btn-sm" onclick="openGradeReflectionModal('${escapeAttr(r.userId)}')">
+                    ${r.score !== null && r.score !== undefined && r.score !== '' ? '✏️ 修改分數' : '✏️ 評分'}
+                  </button>
                 </div>
               </div>
             `)
@@ -3295,8 +3305,9 @@ function initReflectionEvents() {
       if (!isUserAdmin()) return;
       const publicOpen = document.getElementById('ref-cfg-public-open').checked;
       const manualOpenAll = document.getElementById('ref-cfg-manual-open').checked;
-      const allowedRaw = document.getElementById('ref-cfg-allowed-ids').value || '';
-      const allowedUserIds = allowedRaw.split(/[,\uFF0C\s]+/).map(x => x.trim()).filter(Boolean);
+      const allowedUserIds = Array.from(document.querySelectorAll('#ref-allowed-checkbox-list input[type="checkbox"]:checked')).map(
+        cb => cb.value
+      );
       btnSaveCfg.disabled = true;
       btnSaveCfg.textContent = '儲存中...';
       try {
@@ -3388,7 +3399,10 @@ function updateReflectionScoreAndBlink() {
 
   // Yellow blinking on tab button if not yet officially submitted
   const navTab = document.getElementById('nav-tab-reflection');
-  const canView = isUserAdmin() || Boolean(state.reflectionSettings && state.reflectionSettings.publicOpen);
+  const isWhitelisted = ((state.reflectionSettings && state.reflectionSettings.allowedUserIds) || []).some(
+    x => String(x).trim().toLowerCase() === uid
+  );
+  const canView = isUserAdmin() || Boolean(state.reflectionSettings && state.reflectionSettings.publicOpen) || isWhitelisted;
   const needsAction = canView && (!mine || mine.status !== 'submitted');
   if (navTab) {
     if (needsAction) navTab.classList.add('tab-btn-blink-yellow');
@@ -3725,3 +3739,80 @@ function initCustomSelectsAndPicker() {
 }
 
 document.addEventListener('DOMContentLoaded', initCustomSelectsAndPicker);
+
+// ==================== ALLOWED USERS CHECKBOX LIST & GRADE POPUP ====================
+function updateAllowedCountLabel() {
+  const lbl = document.getElementById('ref-allowed-count-label');
+  if (!lbl) return;
+  const count = document.querySelectorAll('#ref-allowed-checkbox-list input[type="checkbox"]:checked').length;
+  lbl.textContent = `👥 指定開放成員名單（已勾選 ${count} 人）— 測試階段公開與截止後特例共用`;
+}
+
+function renderReflectionAllowedCheckboxes(allowedIds) {
+  const container = document.getElementById('ref-allowed-checkbox-list');
+  if (!container) return;
+  const allowedSet = new Set((allowedIds || []).map(x => String(x).trim().toLowerCase()));
+  const nonAdminAccounts = (state.accounts || []).filter(a => a.id !== 'teacher');
+  container.innerHTML = nonAdminAccounts
+    .map(a => {
+      const checked = allowedSet.has(String(a.id || '').trim().toLowerCase()) ? 'checked' : '';
+      const grp = a.groupOrder ? `第${a.groupOrder}組` : '未分組';
+      return `
+        <label class="ref-allowed-chk-item">
+          <input type="checkbox" value="${escapeAttr(a.id)}" ${checked} onchange="updateAllowedCountLabel()" />
+          <span><strong>${escapeHtml(a.name)}</strong> <small class="mono" style="color:var(--text-secondary);">${escapeHtml(a.id)} · ${grp}</small></span>
+        </label>`;
+    })
+    .join('');
+  updateAllowedCountLabel();
+}
+
+window.openGradeReflectionModal = function (userId) {
+  if (!isUserAdmin()) return;
+  const r = (state.reflections || []).find(x => String(x.userId || '').trim().toLowerCase() === String(userId).trim().toLowerCase());
+  if (!r) return;
+  document.getElementById('grade-ref-userid').value = r.userId;
+  document.getElementById('grade-ref-subtitle').textContent = `${r.userName || r.userId}（${r.userId}）｜ ${r.charCount || countReflectionChars(r.content)} 字`;
+  document.getElementById('grade-ref-score-input').value = r.score !== null && r.score !== undefined ? String(r.score) : '';
+  document.getElementById('grade-ref-comment-input').value = r.adminComment || '';
+  openModal('modal-grade-reflection');
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const toggleBtn = document.getElementById('btn-toggle-allowed-list');
+  const listEl = document.getElementById('ref-allowed-checkbox-list');
+  if (toggleBtn && listEl) {
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = listEl.classList.toggle('hidden');
+      toggleBtn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+    });
+  }
+
+  const confirmGradeBtn = document.getElementById('btn-confirm-grade-reflection');
+  if (confirmGradeBtn) {
+    confirmGradeBtn.addEventListener('click', async () => {
+      if (!isUserAdmin()) return;
+      const userId = document.getElementById('grade-ref-userid').value;
+      const score = document.getElementById('grade-ref-score-input').value.trim();
+      const adminComment = document.getElementById('grade-ref-comment-input').value.trim();
+      if (score !== '' && (isNaN(Number(score)) || Number(score) < 0 || Number(score) > 100)) {
+        showToast('請輸入 0～100 之間的數字分數', 'error');
+        return;
+      }
+      confirmGradeBtn.disabled = true;
+      confirmGradeBtn.textContent = '儲存中...';
+      try {
+        await portalCloudRequest({ action: 'gradeReflection', userId, score, adminComment });
+        closeModal('modal-grade-reflection');
+        renderClassStats();
+        renderReflectionTab();
+        showToast(`已儲存學號 ${userId} 的心得評分！`, 'success');
+      } catch (err) {
+        showToast('評分儲存失敗：' + friendlyCloudError(err), 'error');
+      } finally {
+        confirmGradeBtn.disabled = false;
+        confirmGradeBtn.textContent = '確認送出';
+      }
+    });
+  }
+});
