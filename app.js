@@ -3169,6 +3169,12 @@ function renderReflectionTab() {
   }
 
   const uid = String(state.user.id || '').trim().toLowerCase();
+  const isTeacher = uid === 'teacher';
+  const editorCard = document.getElementById('reflection-editor-card');
+  if (editorCard) {
+    if (isTeacher) editorCard.classList.add('hidden');
+    else editorCard.classList.remove('hidden');
+  }
   const mine = (state.reflections || []).find(r => String(r.userId || '').trim().toLowerCase() === uid);
   const ta = document.getElementById('reflection-textarea');
   const statusPill = document.getElementById('reflection-status-pill');
@@ -3500,7 +3506,7 @@ function updateReflectionScoreAndBlink() {
     x => String(x).trim().toLowerCase() === uid
   );
   const canView = isUserAdmin() || Boolean(state.reflectionSettings && state.reflectionSettings.publicOpen) || isWhitelisted;
-  const needsAction = canView && (!mine || mine.status !== 'submitted');
+  const needsAction = canView && uid !== 'teacher' && (!mine || mine.status !== 'submitted');
   if (navTab) {
     if (needsAction) navTab.classList.add('tab-btn-blink-yellow');
     else navTab.classList.remove('tab-btn-blink-yellow');
