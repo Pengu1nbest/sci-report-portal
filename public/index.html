@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221f" />
+  <link rel="stylesheet" href="./styles.css?v=20261221g" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -955,29 +955,67 @@
               <div class="field-hint" id="ref-remind-email-hint">將寄送至您的學校信箱</div>
             </div>
           </label>
-          <div id="ref-remind-options" class="hidden" style="margin-top: 10px; padding: 12px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 10px;">
+          <div id="ref-remind-options" class="hidden" style="margin-top: 10px; padding: 14px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 12px;">
             <div class="form-group" style="margin:0;">
-              <label for="ref-remind-preset" style="font-size:12.5px;">下次寄信提醒時間</label>
-              <select id="ref-remind-preset">
-                <option value="24h">1 天後（24 小時後）</option>
-                <option value="12h">12 小時後</option>
-                <option value="6h">6 小時後</option>
-                <option value="1h">1 小時後</option>
-                <option value="custom">自訂日期與時間</option>
-              </select>
+              <label style="font-size:12.5px; font-weight:600; color:var(--text-secondary); margin-bottom:4px; display:block;">下次寄信提醒時間</label>
+              <input type="hidden" id="ref-remind-preset" value="24h" />
+              <div class="custom-select" id="cs-remind-preset">
+                <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="custom-select-label">1 天後（24 小時後）</span>
+                  <svg class="custom-select-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="custom-select-menu hidden" role="listbox">
+                  <button type="button" class="custom-select-opt selected" data-value="24h">1 天後（24 小時後）</button>
+                  <button type="button" class="custom-select-opt" data-value="12h">12 小時後</button>
+                  <button type="button" class="custom-select-opt" data-value="6h">6 小時後</button>
+                  <button type="button" class="custom-select-opt" data-value="1h">1 小時後</button>
+                  <button type="button" class="custom-select-opt" data-value="custom">📅 自訂日期與時間</button>
+                </div>
+              </div>
             </div>
-            <div class="form-group hidden" id="ref-remind-custom-wrap" style="margin:0;">
-              <label for="ref-remind-custom-time" style="font-size:12.5px;">自訂提醒時間（不可超過截止時間）</label>
-              <input type="datetime-local" id="ref-remind-custom-time" />
+
+            <div class="hidden" id="ref-remind-custom-wrap">
+              <div class="custom-dt-picker" id="custom-dt-picker">
+                <div class="cdt-header">
+                  <button type="button" class="cdt-nav-btn" id="cdt-prev-month" aria-label="上個月">‹</button>
+                  <strong class="cdt-month-label" id="cdt-month-label">2026 年 12 月</strong>
+                  <button type="button" class="cdt-nav-btn" id="cdt-next-month" aria-label="下個月">›</button>
+                </div>
+                <div class="cdt-weekdays">
+                  <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+                </div>
+                <div class="cdt-days" id="cdt-days-grid"></div>
+                <div class="cdt-time-row">
+                  <span class="cdt-time-label">時間</span>
+                  <div class="cdt-time-controls">
+                    <button type="button" class="cdt-step-btn" id="cdt-hr-minus">−</button>
+                    <span class="cdt-time-val" id="cdt-hr-val">12</span>
+                    <button type="button" class="cdt-step-btn" id="cdt-hr-plus">+</button>
+                    <span class="cdt-colon">:</span>
+                    <button type="button" class="cdt-step-btn" id="cdt-min-minus">−</button>
+                    <span class="cdt-time-val" id="cdt-min-val">00</span>
+                    <button type="button" class="cdt-step-btn" id="cdt-min-plus">+</button>
+                  </div>
+                </div>
+                <div class="cdt-preview" id="cdt-preview">請選擇日期與時間</div>
+              </div>
             </div>
+
             <div class="form-group" style="margin:0;">
-              <label for="ref-remind-freq" style="font-size:12.5px;">提醒頻率</label>
-              <select id="ref-remind-freq">
-                <option value="once">僅提醒一次</option>
-                <option value="daily">每天提醒一次（直到繳交或截止）</option>
-                <option value="every12h">每 12 小時提醒一次</option>
-                <option value="every6h">每 6 小時提醒一次</option>
-              </select>
+              <label style="font-size:12.5px; font-weight:600; color:var(--text-secondary); margin-bottom:4px; display:block;">提醒頻率</label>
+              <input type="hidden" id="ref-remind-freq" value="once" />
+              <div class="custom-select" id="cs-remind-freq">
+                <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="custom-select-label">僅提醒一次</span>
+                  <svg class="custom-select-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="custom-select-menu hidden" role="listbox">
+                  <button type="button" class="custom-select-opt selected" data-value="once">僅提醒一次</button>
+                  <button type="button" class="custom-select-opt" data-value="daily">每天提醒一次（直到繳交或截止）</button>
+                  <button type="button" class="custom-select-opt" data-value="every12h">每 12 小時提醒一次</button>
+                  <button type="button" class="custom-select-opt" data-value="every6h">每 6 小時提醒一次</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1037,6 +1075,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221f"></script>
+  <script src="./app.js?v=20261221g"></script>
 </body>
 </html>

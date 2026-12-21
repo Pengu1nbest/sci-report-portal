@@ -336,6 +336,8 @@ function hydrateStaticState(db) {
   state.admins = db.admins || ['s25101114@stu.edu.tw'];
   state.criteria = db.criteria || [];
   state.extraStudents = db.extraStudents || [];
+  if (Array.isArray(db.reflections)) state.reflections = db.reflections;
+  if (db.reflectionSettings) state.reflectionSettings = db.reflectionSettings;
   state.ratings = (db.ratings || []).map((r, i) => ({
     ...r,
     id: r.id || `r_${r.groupOrder}_${i + 1}`
@@ -3381,17 +3383,8 @@ function updateReflectionScoreAndBlink() {
       } else {
         if (emailWrap) emailWrap.classList.remove('hidden');
         if (btnLaterEl) btnLaterEl.classList.remove('hidden');
-        if (pSel) {
-          const opt24 = pSel.querySelector('option[value="24h"]');
-          const opt12 = pSel.querySelector('option[value="12h"]');
-          const opt6 = pSel.querySelector('option[value="6h"]');
-          if (opt24) opt24.disabled = remainMs < 86400000;
-          if (opt12) opt12.disabled = remainMs < 43200000;
-          if (opt6) opt6.disabled = remainMs < 21600000;
-          if (remainMs >= 86400000) pSel.value = '24h';
-          else if (remainMs >= 43200000) pSel.value = '12h';
-          else if (remainMs >= 21600000) pSel.value = '6h';
-          else pSel.value = '1h';
+        if (typeof configureCustomReminderPresets === 'function') {
+          configureCustomReminderPresets(remainMs);
         }
       }
       openModal('modal-reflection-reminder');
@@ -3472,8 +3465,7 @@ function bindReflectionExtraEvents() {
       else if (preset === '6h') nextMs = nowMs + 21600000;
       else if (preset === '1h') nextMs = nowMs + 3600000;
       else if (preset === 'custom') {
-        const val = document.getElementById('ref-remind-custom-time')?.value;
-        nextMs = val ? Date.parse(val) : NaN;
+        nextMs = getCustomReminderDateMs();
       }
       if (isNaN(nextMs) || nextMs <= nowMs) {
         showToast('請選擇未來的提醒時間', 'error');
@@ -3509,3 +3501,185 @@ document.addEventListener('DOMContentLoaded', () => {
   initReflectionEvents();
   bindReflectionExtraEvents();
 });
+
+// ==================== CUSTOM DROPDOWNS & DATE-TIME PICKER ====================
+const customDtState = {
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth(),
+  selYear: new Date().getFullYear(),
+  selMonth: new Date().getMonth(),
+  selDay: new Date().getDate(),
+  hour: 12,
+  minute: 0
+};
+
+function getCustomReminderDateMs() {
+  return new Date(
+    customDtState.selYear,
+    customDtState.selMonth,
+    customDtState.selDay,
+    customDtState.hour,
+    customDtState.minute,
+    0,
+    0
+  ).getTime();
+}
+
+function setCustomSelectValue(containerId, hiddenId, value) {
+  const wrap = document.getElementById(containerId);
+  const hidden = document.getElementById(hiddenId);
+  if (!wrap || !hidden) return;
+  const opt = wrap.querySelector(`.custom-select-opt[data-value="${value}"]`);
+  if (!opt || opt.disabled) return;
+  hidden.value = value;
+  wrap.querySelectorAll('.custom-select-opt').forEach(b => b.classList.remove('selected'));
+  opt.classList.add('selected');
+  const lbl = wrap.querySelector('.custom-select-label');
+  if (lbl) lbl.textContent = opt.textContent.trim();
+  if (hiddenId === 'ref-remind-preset') {
+    const cWrap = document.getElementById('ref-remind-custom-wrap');
+    if (cWrap) {
+      if (value === 'custom') {
+        cWrap.classList.remove('hidden');
+        renderCustomDtCalendar();
+      } else {
+        cWrap.classList.add('hidden');
+      }
+    }
+  }
+}
+
+function configureCustomReminderPresets(remainMs) {
+  const wrap = document.getElementById('cs-remind-preset');
+  if (!wrap) return;
+  const setDis = (val, dis) => {
+    const b = wrap.querySelector(`.custom-select-opt[data-value="${val}"]`);
+    if (b) b.disabled = dis;
+  };
+  setDis('24h', remainMs < 86400000);
+  setDis('12h', remainMs < 43200000);
+  setDis('6h', remainMs < 21600000);
+  if (remainMs >= 86400000) setCustomSelectValue('cs-remind-preset', 'ref-remind-preset', '24h');
+  else if (remainMs >= 43200000) setCustomSelectValue('cs-remind-preset', 'ref-remind-preset', '12h');
+  else if (remainMs >= 21600000) setCustomSelectValue('cs-remind-preset', 'ref-remind-preset', '6h');
+  else setCustomSelectValue('cs-remind-preset', 'ref-remind-preset', '1h');
+}
+
+function renderCustomDtCalendar() {
+  const grid = document.getElementById('cdt-days-grid');
+  const label = document.getElementById('cdt-month-label');
+  const hrEl = document.getElementById('cdt-hr-val');
+  const minEl = document.getElementById('cdt-min-val');
+  const prevEl = document.getElementById('cdt-preview');
+  if (!grid || !label) return;
+
+  const y = customDtState.viewYear;
+  const m = customDtState.viewMonth;
+  label.textContent = `${y} 年 ${m + 1} 月`;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const cfg = state.reflectionSettings || {};
+  const dlDate = new Date(Date.parse(cfg.deadlineIso || '2027-01-08T23:59:59+08:00'));
+  const dlDayEnd = new Date(dlDate.getFullYear(), dlDate.getMonth(), dlDate.getDate(), 23, 59, 59);
+
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  let html = '';
+  for (let i = 0; i < firstDow; i++) html += '<span></span>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const cellDate = new Date(y, m, d);
+    const disabled = cellDate < today || cellDate > dlDayEnd;
+    const isSel = y === customDtState.selYear && m === customDtState.selMonth && d === customDtState.selDay;
+    html += `<button type="button" class="cdt-day${isSel ? ' selected' : ''}" data-day="${d}" ${disabled ? 'disabled' : ''}>${d}</button>`;
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('.cdt-day:not(:disabled)').forEach(btn => {
+    btn.addEventListener('click', () => {
+      customDtState.selYear = y;
+      customDtState.selMonth = m;
+      customDtState.selDay = Number(btn.getAttribute('data-day'));
+      renderCustomDtCalendar();
+    });
+  });
+
+  if (hrEl) hrEl.textContent = String(customDtState.hour).padStart(2, '0');
+  if (minEl) minEl.textContent = String(customDtState.minute).padStart(2, '0');
+  if (prevEl) {
+    const dt = new Date(getCustomReminderDateMs());
+    prevEl.textContent = `預計提醒：${dt.getFullYear()}/${dt.getMonth() + 1}/${dt.getDate()} ${String(customDtState.hour).padStart(2, '0')}:${String(customDtState.minute).padStart(2, '0')}`;
+  }
+}
+
+function initCustomSelectsAndPicker() {
+  // Default custom picker to tomorrow
+  const tmr = new Date(Date.now() + 86400000);
+  customDtState.viewYear = customDtState.selYear = tmr.getFullYear();
+  customDtState.viewMonth = customDtState.selMonth = tmr.getMonth();
+  customDtState.selDay = tmr.getDate();
+  customDtState.hour = tmr.getHours();
+  customDtState.minute = 0;
+
+  [['cs-remind-preset', 'ref-remind-preset'], ['cs-remind-freq', 'ref-remind-freq']].forEach(([cid, hid]) => {
+    const wrap = document.getElementById(cid);
+    if (!wrap) return;
+    const trig = wrap.querySelector('.custom-select-trigger');
+    const menu = wrap.querySelector('.custom-select-menu');
+    trig.addEventListener('click', e => {
+      e.stopPropagation();
+      const isOpen = wrap.classList.contains('open');
+      document.querySelectorAll('.custom-select.open').forEach(el => {
+        el.classList.remove('open');
+        el.querySelector('.custom-select-menu')?.classList.add('hidden');
+      });
+      if (!isOpen) {
+        wrap.classList.add('open');
+        menu.classList.remove('hidden');
+      }
+    });
+    wrap.querySelectorAll('.custom-select-opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        if (opt.disabled) return;
+        setCustomSelectValue(cid, hid, opt.getAttribute('data-value'));
+        wrap.classList.remove('open');
+        menu.classList.add('hidden');
+      });
+    });
+  });
+
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.custom-select.open').forEach(el => {
+      el.classList.remove('open');
+      el.querySelector('.custom-select-menu')?.classList.add('hidden');
+    });
+  });
+
+  document.getElementById('cdt-prev-month')?.addEventListener('click', () => {
+    customDtState.viewMonth -= 1;
+    if (customDtState.viewMonth < 0) { customDtState.viewMonth = 11; customDtState.viewYear -= 1; }
+    renderCustomDtCalendar();
+  });
+  document.getElementById('cdt-next-month')?.addEventListener('click', () => {
+    customDtState.viewMonth += 1;
+    if (customDtState.viewMonth > 11) { customDtState.viewMonth = 0; customDtState.viewYear += 1; }
+    renderCustomDtCalendar();
+  });
+  document.getElementById('cdt-hr-minus')?.addEventListener('click', () => {
+    customDtState.hour = (customDtState.hour + 23) % 24;
+    renderCustomDtCalendar();
+  });
+  document.getElementById('cdt-hr-plus')?.addEventListener('click', () => {
+    customDtState.hour = (customDtState.hour + 1) % 24;
+    renderCustomDtCalendar();
+  });
+  document.getElementById('cdt-min-minus')?.addEventListener('click', () => {
+    customDtState.minute = (customDtState.minute + 45) % 60;
+    renderCustomDtCalendar();
+  });
+  document.getElementById('cdt-min-plus')?.addEventListener('click', () => {
+    customDtState.minute = (customDtState.minute + 15) % 60;
+    renderCustomDtCalendar();
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initCustomSelectsAndPicker);
