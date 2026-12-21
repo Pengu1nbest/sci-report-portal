@@ -7,7 +7,7 @@ const state = {
   accounts: [],
   ratings: [],
   reflections: [],
-  reflectionSettings: { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2026-12-08T23:59:59+08:00', updatedAt: '' },
+  reflectionSettings: { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00', updatedAt: '' },
   extraStudents: [],
   classStats: {},
   googleResources: {},
@@ -3046,7 +3046,7 @@ function getFileTypeMeta(filename) {
 }
 
 // ==================== FINAL REFLECTION (期末心得) ====================
-const REFLECTION_MIN_CHARS = 20;
+const REFLECTION_MIN_CHARS = 1;
 
 function countReflectionChars(text) {
   return String(text || '').replace(/\s/g, '').length;
@@ -3055,7 +3055,7 @@ function countReflectionChars(text) {
 function canCurrentUserEditReflection() {
   if (!state.user) return false;
   const cfg = state.reflectionSettings || {};
-  const deadlineMs = Date.parse(cfg.deadlineIso || '2026-12-08T23:59:59+08:00');
+  const deadlineMs = Date.parse(cfg.deadlineIso || '2027-01-08T23:59:59+08:00');
   const pastDeadline = !isNaN(deadlineMs) && Date.now() > deadlineMs;
   if (!pastDeadline) return true;
   if (cfg.manualOpenAll) return true;
@@ -3069,18 +3069,14 @@ function updateReflectionCharCountUI() {
   const badge = document.getElementById('reflection-char-count');
   if (!ta || !badge) return;
   const n = countReflectionChars(ta.value);
-  if (n >= REFLECTION_MIN_CHARS) {
-    badge.textContent = `目前字數：${n} 字（已達 ${REFLECTION_MIN_CHARS} 字門檻 ✓）`;
-    badge.classList.add('is-enough');
-  } else {
-    badge.textContent = `目前字數：${n} 字（正式繳交還差 ${REFLECTION_MIN_CHARS - n} 字）`;
-    badge.classList.remove('is-enough');
-  }
+  badge.textContent = `目前字數：${n} 字`;
+  if (n > 0) badge.classList.add('is-enough');
+  else badge.classList.remove('is-enough');
 }
 
 function renderReflectionTab() {
   if (!state.user) return;
-  const cfg = state.reflectionSettings || { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2026-12-08T23:59:59+08:00' };
+  const cfg = state.reflectionSettings || { publicOpen: false, manualOpenAll: false, allowedUserIds: [], deadlineIso: '2027-01-08T23:59:59+08:00' };
   const isAdmin = isUserAdmin();
 
   const adminPanel = document.getElementById('reflection-admin-panel');
@@ -3195,7 +3191,7 @@ function initReflectionEvents() {
     const content = ta ? ta.value : '';
     const chars = countReflectionChars(content);
     if (status === 'submitted' && chars < REFLECTION_MIN_CHARS) {
-      showToast(`正式繳交的心得至少需要 ${REFLECTION_MIN_CHARS} 字（目前 ${chars} 字），可以先點「儲存草稿」。`, 'error');
+      showToast('請輸入心得內容後再正式繳交。', 'error');
       return;
     }
     const btn = document.getElementById(status === 'submitted' ? 'btn-reflection-submit' : 'btn-reflection-save-draft');
@@ -3260,7 +3256,7 @@ function initReflectionEvents() {
           publicOpen,
           manualOpenAll,
           allowedUserIds,
-          deadlineIso: (state.reflectionSettings && state.reflectionSettings.deadlineIso) || '2026-12-08T23:59:59+08:00'
+          deadlineIso: (state.reflectionSettings && state.reflectionSettings.deadlineIso) || '2027-01-08T23:59:59+08:00'
         });
         updateUserTopbar();
         renderReflectionTab();

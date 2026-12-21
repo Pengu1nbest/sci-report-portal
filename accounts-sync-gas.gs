@@ -30,7 +30,7 @@ const RATING_HEADERS = ['評分ID', '組別', '評分者信箱', '評分者姓�
 const SCORE_KEYS = ['content', 'visuals', 'delivery', 'qna', 'teamwork'];
 const REFLECTION_HEADERS = ['學號', '姓名', '組別', '狀態', '字數', '心得內容', '最後更新時間'];
 const REFLECTION_SETTINGS_HEADERS = ['publicOpen', 'manualOpenAll', 'allowedUserIds', 'deadlineIso', 'updatedAt'];
-const DEFAULT_REFLECTION_DEADLINE = '2026-12-08T23:59:59+08:00';
+const DEFAULT_REFLECTION_DEADLINE = '2027-01-08T23:59:59+08:00';
 
 // ==================== 共用工具 ====================
 function getSpreadsheet() {
@@ -368,7 +368,7 @@ function doPost(e) {
       const content = String(payload.content || '');
       const charCount = content.replace(/\s/g, '').length;
       if (!userId) throw new Error('缺少學號');
-      if (status === 'submitted' && charCount < 20) throw new Error('正式繳交的心得至少需要 20 個字');
+      if (status === 'submitted' && charCount < 1) throw new Error('正式繳交的心得不能為空白');
 
       const portalNow = readPortalData();
       const cfg = portalNow.reflectionSettings;

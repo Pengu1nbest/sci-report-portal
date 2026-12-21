@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221b" />
+  <link rel="stylesheet" href="./styles.css?v=20261221c" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -540,7 +540,7 @@
               <input type="checkbox" id="ref-cfg-manual-open" />
               <div>
                 <strong>手動全面開放（忽略截止時間）</strong>
-                <div class="field-hint">開啟後即使已超過 12/8 23:59，全班仍可新增、修改與刪除心得。</div>
+                <div class="field-hint">開啟後即使已超過 2027/1/8 23:59，全班仍可新增、修改與刪除心得。</div>
               </div>
             </label>
           </div>
@@ -559,25 +559,25 @@
         <div class="card-header-bar">
           <div>
             <h2 class="section-title">✍️ 期末課程心得繳交</h2>
-            <p class="section-desc">作為期末成績評量依據。正式繳交需至少 <strong>20 字</strong>；可隨時儲存草稿或修改，截止時間為 <strong>12/8 23:59</strong>。</p>
+            <p class="section-desc">作為期末成績評量依據。可隨時儲存草稿或修改，截止時間為 <strong>2027/1/8 23:59</strong>。</p>
           </div>
           <div class="reflection-header-badges">
             <span class="reflection-status-pill" id="reflection-status-pill">尚未填寫</span>
-            <span class="reflection-deadline-pill" id="reflection-deadline-pill">截止：12/8 23:59</span>
+            <span class="reflection-deadline-pill" id="reflection-deadline-pill">截止：2027/1/8 23:59</span>
           </div>
         </div>
 
         <div class="reflection-editor-body">
           <div id="reflection-locked-banner" class="reflection-locked-banner hidden">
-            🔒 已超過截止時間（12/8 23:59），目前停止新增、修改與刪除心得。如需補交請聯繫管理員開放權限。
+            🔒 已超過截止時間（2027/1/8 23:59），目前停止新增、修改與刪除心得。如需補交請聯繫管理員開放權限。
           </div>
 
           <div class="form-group">
             <div class="reflection-textarea-top">
               <label for="reflection-textarea">心得內容</label>
-              <span id="reflection-char-count" class="reflection-char-count">目前字數：0 字（正式繳交需至少 20 字）</span>
+              <span id="reflection-char-count" class="reflection-char-count">目前字數：0 字</span>
             </div>
-            <textarea id="reflection-textarea" rows="8" placeholder="請輸入您的科技文選期末課程心得（至少 20 字）..."></textarea>
+            <textarea id="reflection-textarea" rows="8" placeholder="請輸入您的科技文選期末課程心得..."></textarea>
           </div>
 
           <div class="reflection-editor-footer">
@@ -960,6 +960,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221b"></script>
+  <script src="./app.js?v=20261221c"></script>
 </body>
 </html>
