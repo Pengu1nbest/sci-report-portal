@@ -904,6 +904,15 @@ function renderCriteriaChips() {
     .join('');
 }
 
+function getScoreTierColor(score) {
+  const n = Number(score);
+  if (isNaN(n)) return '#64748b';
+  if (n >= 75) return '#059669'; // 綠（75分以上）
+  if (n >= 70) return '#ca8a04'; // 黃（70~74.9分）
+  if (n >= 60) return '#ea580c'; // 橘（60~69.9分）
+  return '#dc2626';              // 紅（60分以下）
+}
+
 // 2. Current Group Report Score & Personal Reflection Score (no class-wide aggregation)
 function renderClassStats() {
   const lblEl = document.getElementById('stat-group-report-label');
@@ -923,12 +932,15 @@ function renderClassStats() {
   }
   if (!myGroup) {
     repScoreEl.textContent = '無組別';
+    repScoreEl.style.color = '#64748b';
     if (repSubEl) repSubEl.textContent = '尚未分配組別';
   } else if (myGroup.ratingCount > 0) {
     repScoreEl.textContent = `${Number(myGroup.totalScore || 0).toFixed(1)} 分`;
+    repScoreEl.style.color = getScoreTierColor(myGroup.totalScore);
     if (repSubEl) repSubEl.textContent = `共 ${myGroup.ratingCount} 筆評分`;
   } else {
     repScoreEl.textContent = '尚未評分';
+    repScoreEl.style.color = '#64748b';
     if (repSubEl) repSubEl.textContent = '0 筆評分';
   }
 
@@ -936,9 +948,11 @@ function renderClassStats() {
   const mine = uid ? (state.reflections || []).find(r => String(r.userId || '').trim().toLowerCase() === uid) : null;
   if (mine && mine.score !== null && mine.score !== undefined && mine.score !== '') {
     refScoreEl.textContent = `${mine.score} 分`;
+    refScoreEl.style.color = getScoreTierColor(mine.score);
     if (refSubEl) refSubEl.textContent = mine.status === 'submitted' ? '已正式繳交' : '草稿';
   } else {
     refScoreEl.textContent = '尚未評分';
+    refScoreEl.style.color = '#64748b';
     if (refSubEl) {
       refSubEl.textContent = !mine ? '尚未填寫' : mine.status === 'submitted' ? '已繳交（待評分）' : '草稿（未繳交）';
     }
@@ -3395,7 +3409,7 @@ function updateReflectionScoreAndBlink() {
     }
   }
   if (scoreVal && mine && mine.score !== null && mine.score !== undefined && mine.score !== '') {
-    scoreVal.style.color = Number(mine.score) < 60 ? '#dc2626' : '#059669';
+    scoreVal.style.color = getScoreTierColor(mine.score);
   } else if (scoreVal) {
     scoreVal.style.color = '#b45309';
   }
