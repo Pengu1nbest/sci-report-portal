@@ -875,28 +875,70 @@ function renderAll() {
   renderReflectionTab();
 }
 
-// 1. Criteria Chips (5 x 20 pts = 100 pts)
+// 1. Criteria Chips (5 x 20 pts = 100 pts) — Show current user's group scores only
 function renderCriteriaChips() {
   const container = document.getElementById('criteria-chips-list');
+  if (!container) return;
+  const myGroup =
+    state.user && state.user.groupOrder
+      ? state.groups.find(g => Number(g.order) === Number(state.user.groupOrder))
+      : null;
+  const hasScore = Boolean(myGroup && myGroup.ratingCount > 0);
+
   container.innerHTML = state.criteria
-    .map(
-      c => `
+    .map(c => {
+      const valText = hasScore
+        ? `${Number((myGroup.avgScores || {})[c.key] || 0).toFixed(1)} / ${c.maxScore}分`
+        : `— / ${c.maxScore}分`;
+      return `
       <span class="criterion-chip">
         <span>${escapeHtml(c.name)}</span>
-        <strong>${c.maxScore}分 (${c.weight})</strong>
+        <strong>${valText}</strong>
       </span>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
-// 2. Class Summary Stats
+// 2. Current Group Report Score & Personal Reflection Score (no class-wide aggregation)
 function renderClassStats() {
-  const s = state.classStats;
-  document.getElementById('stat-avg').textContent = (s.averageScore || 0).toFixed(1);
-  document.getElementById('stat-max').textContent = (s.maxScore || 0).toFixed(1);
-  document.getElementById('stat-min').textContent = (s.minScore || 0).toFixed(1);
-  document.getElementById('stat-count').textContent = s.totalRatingsCount || 0;
+  const lblEl = document.getElementById('stat-group-report-label');
+  const repScoreEl = document.getElementById('stat-group-report-score');
+  const repSubEl = document.getElementById('stat-group-report-sub');
+  const refScoreEl = document.getElementById('stat-my-reflection-score');
+  const refSubEl = document.getElementById('stat-my-reflection-sub');
+  if (!repScoreEl || !refScoreEl) return;
+
+  const myGroup =
+    state.user && state.user.groupOrder
+      ? state.groups.find(g => Number(g.order) === Number(state.user.groupOrder))
+      : null;
+
+  if (lblEl) {
+    lblEl.textContent = myGroup ? `第 ${myGroup.order} 組報告分數` : '本組報告分數';
+  }
+  if (!myGroup) {
+    repScoreEl.textContent = '無組別';
+    if (repSubEl) repSubEl.textContent = '尚未分配組別';
+  } else if (myGroup.ratingCount > 0) {
+    repScoreEl.textContent = `${Number(myGroup.totalScore || 0).toFixed(1)} 分`;
+    if (repSubEl) repSubEl.textContent = `共 ${myGroup.ratingCount} 筆評分`;
+  } else {
+    repScoreEl.textContent = '尚未評分';
+    if (repSubEl) repSubEl.textContent = '0 筆評分';
+  }
+
+  const uid = state.user ? String(state.user.id || '').trim().toLowerCase() : '';
+  const mine = uid ? (state.reflections || []).find(r => String(r.userId || '').trim().toLowerCase() === uid) : null;
+  if (mine && mine.score !== null && mine.score !== undefined && mine.score !== '') {
+    refScoreEl.textContent = `${mine.score} 分`;
+    if (refSubEl) refSubEl.textContent = mine.status === 'submitted' ? '已正式繳交' : '草稿';
+  } else {
+    refScoreEl.textContent = '尚未評分';
+    if (refSubEl) {
+      refSubEl.textContent = !mine ? '尚未填寫' : mine.status === 'submitted' ? '已繳交（待評分）' : '草稿（未繳交）';
+    }
+  }
 }
 
 function getFilteredGroups() {
