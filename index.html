@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221a" />
+  <link rel="stylesheet" href="./styles.css?v=20261221b" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -170,6 +170,14 @@
           </svg>
           管理員後台與帳號管理
           <span class="tab-badge tab-badge-admin">Admin</span>
+        </button>
+        <button class="tab-btn hidden" data-tab="tab-reflection" id="nav-tab-reflection">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+          期末心得
+          <span id="reflection-tab-badge" class="tab-badge tab-badge-admin hidden">預覽</span>
         </button>
         <button class="tab-btn" data-tab="tab-cloud-links" id="nav-tab-cloud">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -505,6 +513,93 @@
             </table>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB: Final Reflection (期末心得) -->
+    <section id="tab-reflection" class="tab-panel hidden">
+      <!-- Admin Control Panel (Visible to Admins Only) -->
+      <div id="reflection-admin-panel" class="surface-card reflection-admin-card hidden" style="margin-bottom: 18px;">
+        <div class="card-header-bar">
+          <div>
+            <h2 class="section-title">🛡️ 期末心得管理與開放設定（管理員專用）</h2>
+            <p class="section-desc" id="reflection-admin-mode-desc">目前為管理員預覽模式，一般成員看不到此分頁也無法造訪。</p>
+          </div>
+          <span class="admin-badge-pill" id="reflection-public-pill">🔒 僅管理員預覽中</span>
+        </div>
+        <div class="reflection-admin-body">
+          <div class="reflection-toggle-grid">
+            <label class="reflection-toggle-item">
+              <input type="checkbox" id="ref-cfg-public-open" />
+              <div>
+                <strong>開放給一般成員造訪此頁面</strong>
+                <div class="field-hint">關閉時只有管理員看得到「期末心得」分頁；開啟後全班皆可進入填寫。</div>
+              </div>
+            </label>
+            <label class="reflection-toggle-item">
+              <input type="checkbox" id="ref-cfg-manual-open" />
+              <div>
+                <strong>手動全面開放（忽略截止時間）</strong>
+                <div class="field-hint">開啟後即使已超過 12/8 23:59，全班仍可新增、修改與刪除心得。</div>
+              </div>
+            </label>
+          </div>
+          <div class="form-group" style="margin-top: 12px;">
+            <label for="ref-cfg-allowed-ids">指定開放成員學號（超過截止時間仍允許填寫/修改，以逗號或空白分隔）</label>
+            <input type="text" id="ref-cfg-allowed-ids" placeholder="例如：25101101, 25101113" />
+          </div>
+          <div style="display:flex; justify-content:flex-end; margin-top: 10px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-save-reflection-settings">💾 儲存開放設定並同步雲端</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Personal Reflection Editor -->
+      <div class="surface-card" id="reflection-editor-card">
+        <div class="card-header-bar">
+          <div>
+            <h2 class="section-title">✍️ 期末課程心得繳交</h2>
+            <p class="section-desc">作為期末成績評量依據。正式繳交需至少 <strong>20 字</strong>；可隨時儲存草稿或修改，截止時間為 <strong>12/8 23:59</strong>。</p>
+          </div>
+          <div class="reflection-header-badges">
+            <span class="reflection-status-pill" id="reflection-status-pill">尚未填寫</span>
+            <span class="reflection-deadline-pill" id="reflection-deadline-pill">截止：12/8 23:59</span>
+          </div>
+        </div>
+
+        <div class="reflection-editor-body">
+          <div id="reflection-locked-banner" class="reflection-locked-banner hidden">
+            🔒 已超過截止時間（12/8 23:59），目前停止新增、修改與刪除心得。如需補交請聯繫管理員開放權限。
+          </div>
+
+          <div class="form-group">
+            <div class="reflection-textarea-top">
+              <label for="reflection-textarea">心得內容</label>
+              <span id="reflection-char-count" class="reflection-char-count">目前字數：0 字（正式繳交需至少 20 字）</span>
+            </div>
+            <textarea id="reflection-textarea" rows="8" placeholder="請輸入您的科技文選期末課程心得（至少 20 字）..."></textarea>
+          </div>
+
+          <div class="reflection-editor-footer">
+            <span id="reflection-last-saved" class="field-hint">尚未儲存至雲端</span>
+            <div class="reflection-action-btns">
+              <button type="button" class="btn btn-outline" id="btn-reflection-save-draft">💾 儲存草稿</button>
+              <button type="button" class="btn btn-primary" id="btn-reflection-submit">✅ 正式繳交心得</button>
+              <button type="button" class="btn-danger-sm hidden" id="btn-reflection-delete">🗑️ 刪除心得</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin All Reflections Overview -->
+      <div id="reflection-admin-list-card" class="surface-card hidden" style="margin-top: 18px;">
+        <div class="card-header-bar">
+          <div>
+            <h2 class="section-title">📋 全班期末心得繳交總覽（管理員專用）</h2>
+            <p class="section-desc" id="reflection-admin-stats">已繳交 0 人 ｜ 草稿 0 人</p>
+          </div>
+        </div>
+        <div id="reflection-admin-list" class="reflection-admin-list"></div>
       </div>
     </section>
 
@@ -865,6 +960,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221a"></script>
+  <script src="./app.js?v=20261221b"></script>
 </body>
 </html>

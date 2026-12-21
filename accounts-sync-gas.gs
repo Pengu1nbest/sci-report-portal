@@ -21,11 +21,16 @@ const SHEET_ID = '1mDdrTCfHW6fihf7nVi-zveMJINFfUbvprnMRmEzV6c8';
 const UPLOAD_FOLDER_ID = '1sQZsZQxmORHisAjgWAwe8qw5lROCjWCz'; // 科技文選_各組上傳簡報 (網站自動儲存)
 const GROUPS_SHEET = '報告資訊';
 const RATINGS_SHEET = '評分紀錄';
+const REFLECTIONS_SHEET = '期末心得';
+const REFLECTION_SETTINGS_SHEET = '心得設定';
 const MAX_UPLOAD_MB = 30;
 
 const GROUP_HEADERS = ['組別', '報告題目', '參考來源', '上傳檔案(JSON)', '最後更新'];
 const RATING_HEADERS = ['評分ID', '組別', '評分者信箱', '評分者姓名', '時間', '內容掌握', '簡報設計', '口語台風', '時間問答', '團隊表現', '總分', '評語'];
 const SCORE_KEYS = ['content', 'visuals', 'delivery', 'qna', 'teamwork'];
+const REFLECTION_HEADERS = ['學號', '姓名', '組別', '狀態', '字數', '心得內容', '最後更新時間'];
+const REFLECTION_SETTINGS_HEADERS = ['publicOpen', 'manualOpenAll', 'allowedUserIds', 'deadlineIso', 'updatedAt'];
+const DEFAULT_REFLECTION_DEADLINE = '2026-12-08T23:59:59+08:00';
 
 // ==================== 共用工具 ====================
 function getSpreadsheet() {
@@ -125,7 +130,54 @@ function readPortalData() {
     }
   }
 
-  return { initialized: Boolean(gSheet && rSheet), groups: groups, ratings: ratings };
+  const reflections = [];
+  const rfSheet = ss.getSheetByName(REFLECTIONS_SHEET);
+  if (rfSheet) {
+    const rfv = rfSheet.getDataRange().getDisplayValues();
+    for (let i = 1; i < rfv.length; i++) {
+      const r = rfv[i];
+      if (!r[0]) continue;
+      reflections.push({
+        userId: String(r[0]).trim(),
+        userName: String(r[1] || '').trim(),
+        groupOrder: r[2] ? Number(r[2]) : null,
+        status: String(r[3] || 'draft').trim(),
+        charCount: Number(r[4]) || 0,
+        content: String(r[5] || ''),
+        updatedAt: String(r[6] || '')
+      });
+    }
+  }
+
+  let reflectionSettings = {
+    publicOpen: false,
+    manualOpenAll: false,
+    allowedUserIds: [],
+    deadlineIso: DEFAULT_REFLECTION_DEADLINE,
+    updatedAt: ''
+  };
+  const rsSheet = ss.getSheetByName(REFLECTION_SETTINGS_SHEET);
+  if (rsSheet) {
+    const rsv = rsSheet.getDataRange().getDisplayValues();
+    if (rsv.length >= 2) {
+      const r = rsv[1];
+      reflectionSettings = {
+        publicOpen: String(r[0]).toUpperCase() === 'TRUE',
+        manualOpenAll: String(r[1]).toUpperCase() === 'TRUE',
+        allowedUserIds: String(r[2] || '').split(/[,，\s]+/).map(x => x.trim()).filter(Boolean),
+        deadlineIso: String(r[3] || DEFAULT_REFLECTION_DEADLINE).trim() || DEFAULT_REFLECTION_DEADLINE,
+        updatedAt: String(r[4] || '')
+      };
+    }
+  }
+
+  return {
+    initialized: Boolean(gSheet && rSheet),
+    groups: groups,
+    ratings: ratings,
+    reflections: reflections,
+    reflectionSettings: reflectionSettings
+  };
 }
 
 function findGroupRow(sheet, order) {
@@ -303,6 +355,91 @@ function doPost(e) {
         for (let i = values.length - 1; i >= 1; i--) {
           if (String(values[i][0]) === rid) sheet.deleteRow(i + 1);
         }
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
+    // ---------- 期末心得：儲存草稿 / 正式繳交 ----------
+    if (action === 'saveReflection') {
+      const userId = String(payload.userId || '').trim();
+      const userName = String(payload.userName || '').trim();
+      const groupOrder = payload.groupOrder ? Number(payload.groupOrder) : '';
+      const status = payload.status === 'submitted' ? 'submitted' : 'draft';
+      const content = String(payload.content || '');
+      const charCount = content.replace(/\s/g, '').length;
+      if (!userId) throw new Error('缺少學號');
+      if (status === 'submitted' && charCount < 20) throw new Error('正式繳交的心得至少需要 20 個字');
+
+      const portalNow = readPortalData();
+      const cfg = portalNow.reflectionSettings;
+      const nowMs = Date.now();
+      const deadlineMs = Date.parse(cfg.deadlineIso || DEFAULT_REFLECTION_DEADLINE);
+      const isAllowed = cfg.manualOpenAll || cfg.allowedUserIds.indexOf(userId) !== -1 || Boolean(payload.isAdmin);
+      if (!isNaN(deadlineMs) && nowMs > deadlineMs && !isAllowed) {
+        throw new Error('已超過截止時間，目前停止新增與修改');
+      }
+
+      const nowIso = new Date().toISOString();
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTIONS_SHEET, REFLECTION_HEADERS);
+        const values = sheet.getDataRange().getValues();
+        const rowData = [userId, userName, groupOrder, status, charCount, content, nowIso];
+        for (let i = 1; i < values.length; i++) {
+          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
+            sheet.getRange(i + 1, 1, 1, rowData.length).setValues([rowData]);
+            return;
+          }
+        }
+        sheet.appendRow(rowData);
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
+    // ---------- 期末心得：刪除 ----------
+    if (action === 'deleteReflection') {
+      const userId = String(payload.userId || '').trim();
+      if (!userId) throw new Error('缺少學號');
+
+      const portalNow = readPortalData();
+      const cfg = portalNow.reflectionSettings;
+      const nowMs = Date.now();
+      const deadlineMs = Date.parse(cfg.deadlineIso || DEFAULT_REFLECTION_DEADLINE);
+      const isAllowed = cfg.manualOpenAll || cfg.allowedUserIds.indexOf(userId) !== -1 || Boolean(payload.isAdmin);
+      if (!isNaN(deadlineMs) && nowMs > deadlineMs && !isAllowed) {
+        throw new Error('已超過截止時間，目前停止刪除');
+      }
+
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTIONS_SHEET, REFLECTION_HEADERS);
+        const values = sheet.getDataRange().getValues();
+        for (let i = values.length - 1; i >= 1; i--) {
+          if (String(values[i][0] || '').trim().toLowerCase() === userId.toLowerCase()) {
+            sheet.deleteRow(i + 1);
+          }
+        }
+      });
+      return jsonResponse({ success: true, portal: readPortalData() });
+    }
+
+    // ---------- 期末心得：管理員更新開放設定 ----------
+    if (action === 'updateReflectionSettings') {
+      const publicOpen = Boolean(payload.publicOpen);
+      const manualOpenAll = Boolean(payload.manualOpenAll);
+      const allowedList = Array.isArray(payload.allowedUserIds)
+        ? payload.allowedUserIds.map(x => String(x).trim()).filter(Boolean)
+        : String(payload.allowedUserIds || '').split(/[,，\s]+/).map(x => x.trim()).filter(Boolean);
+      const deadlineIso = String(payload.deadlineIso || DEFAULT_REFLECTION_DEADLINE).trim() || DEFAULT_REFLECTION_DEADLINE;
+      const nowIso = new Date().toISOString();
+
+      withLock(() => {
+        const sheet = getOrCreateSheet(REFLECTION_SETTINGS_SHEET, REFLECTION_SETTINGS_HEADERS);
+        sheet.getRange(2, 1, 1, 5).setValues([[
+          publicOpen ? 'TRUE' : 'FALSE',
+          manualOpenAll ? 'TRUE' : 'FALSE',
+          allowedList.join(', '),
+          deadlineIso,
+          nowIso
+        ]]);
       });
       return jsonResponse({ success: true, portal: readPortalData() });
     }
