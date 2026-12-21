@@ -3035,11 +3035,19 @@ document.addEventListener('DOMContentLoaded', initMobileMenu);
 
 // ==================== HELPERS ====================
 function openModal(id) {
-  document.getElementById(id).classList.remove('hidden');
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('is-closing', 'hidden');
 }
 
 function closeModal(id) {
-  document.getElementById(id).classList.add('hidden');
+  const el = document.getElementById(id);
+  if (!el || el.classList.contains('hidden')) return;
+  el.classList.add('is-closing');
+  setTimeout(() => {
+    el.classList.remove('is-closing');
+    el.classList.add('hidden');
+  }, 210);
 }
 
 function showToast(msg, type = 'info') {
@@ -3203,36 +3211,38 @@ function renderReflectionTab() {
       const container = document.getElementById('reflection-admin-list');
       container.innerHTML = list.length
         ? list
-            .map(r => `
-              <div class="reflection-item-card">
-                <div class="reflection-item-head">
-                  <div>
-                    <strong>${escapeHtml(r.userName || r.userId)}</strong>
-                    <span class="mono" style="font-size:12.5px; color:var(--text-secondary); margin-left:6px;">${escapeHtml(r.userId)}</span>
-                    ${r.groupOrder ? `<span class="group-order-pill" style="margin-left:6px;">第 ${r.groupOrder} 組</span>` : ''}
-                  </div>
-                  <div style="display:flex; align-items:center; gap:8px;">
+            .map(r => {
+              const hasGrade = r.score !== null && r.score !== undefined && r.score !== '';
+              return `
+              <div class="reflection-item-card" onclick="openGradeReflectionModal('${escapeAttr(r.userId)}')">
+                <div>
+                  <div class="reflection-item-head" style="margin-bottom:6px;">
+                    <div>
+                      <strong>${escapeHtml(r.userName || r.userId)}</strong>
+                      <div class="mono" style="font-size:11.5px; color:var(--text-secondary);">${escapeHtml(r.userId)}${r.groupOrder ? ` · 第 ${r.groupOrder} 組` : ''}</div>
+                    </div>
                     <span class="reflection-status-pill ${r.status === 'submitted' ? 'is-submitted' : 'is-draft'}">${r.status === 'submitted' ? '已繳交' : '草稿'} · ${r.charCount || countReflectionChars(r.content)} 字</span>
-                    <span class="field-hint">${r.updatedAt ? new Date(r.updatedAt).toLocaleString('zh-TW') : ''}</span>
                   </div>
+                  <div class="reflection-item-preview">${escapeHtml(r.content || '（無內容）')}</div>
                 </div>
-                <div class="reflection-item-content">${escapeHtml(r.content || '')}</div>
-                <div class="reflection-grade-summary">
-                  <div style="font-size:13px;">
-                    ${
-                      r.score !== null && r.score !== undefined && r.score !== ''
-                        ? `<strong style="color:#b45309;">🏆 總評分：${r.score} 分</strong>${r.adminComment ? `<span class="field-hint" style="margin-left:8px;">評語：${escapeHtml(r.adminComment)}</span>` : ''}`
-                        : '<span class="field-hint">尚未評分</span>'
-                    }
+                <div>
+                  <div class="reflection-grade-summary" style="margin-top:4px; padding-top:8px;">
+                    <div>
+                      ${
+                        hasGrade
+                          ? `<strong style="color:#b45309; font-size:13.5px;">🏆 ${r.score} 分</strong>`
+                          : '<span class="field-hint">尚未評分</span>'
+                      }
+                    </div>
+                    <span style="font-size:12px; font-weight:600; color:var(--accent);">${hasGrade ? '✏️ 修改分數' : '✏️ 檢視 / 評分'}</span>
                   </div>
-                  <button type="button" class="btn ${r.score !== null && r.score !== undefined && r.score !== '' ? 'btn-outline' : 'btn-primary'} btn-sm" onclick="openGradeReflectionModal('${escapeAttr(r.userId)}')">
-                    ${r.score !== null && r.score !== undefined && r.score !== '' ? '✏️ 修改分數' : '✏️ 評分'}
-                  </button>
+                  ${r.adminComment ? `<div class="reflection-card-comment-preview">💬 ${escapeHtml(r.adminComment)}</div>` : ''}
                 </div>
               </div>
-            `)
+            `;
+            })
             .join('')
-        : '<p class="score-empty" style="text-align:center; padding:16px;">目前尚未有任何心得紀錄</p>';
+        : '<p class="score-empty" style="grid-column:1/-1; text-align:center; padding:16px;">目前尚未有任何心得紀錄</p>';
     } else {
       adminListCard.classList.add('hidden');
     }
@@ -3773,6 +3783,8 @@ window.openGradeReflectionModal = function (userId) {
   if (!r) return;
   document.getElementById('grade-ref-userid').value = r.userId;
   document.getElementById('grade-ref-subtitle').textContent = `${r.userName || r.userId}（${r.userId}）｜ ${r.charCount || countReflectionChars(r.content)} 字`;
+  const fullEl = document.getElementById('grade-ref-full-content');
+  if (fullEl) fullEl.textContent = r.content || '（無內容）';
   document.getElementById('grade-ref-score-input').value = r.score !== null && r.score !== undefined ? String(r.score) : '';
   document.getElementById('grade-ref-comment-input').value = r.adminComment || '';
   openModal('modal-grade-reflection');

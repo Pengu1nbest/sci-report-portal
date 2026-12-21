@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261221i" />
+  <link rel="stylesheet" href="./styles.css?v=20261221j" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -1026,16 +1026,20 @@
 
   <!-- Admin Grade Reflection Popup Modal -->
   <div id="modal-grade-reflection" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="grade-ref-title">
-    <div class="modal-card" style="max-width: 420px;">
+    <div class="modal-card" style="max-width: 560px;">
       <div class="modal-header">
         <div>
-          <h2 id="grade-ref-title">✏️ 期末心得評分</h2>
+          <h2 id="grade-ref-title">✏️ 期末心得檢視與評分</h2>
           <p class="modal-subtitle" id="grade-ref-subtitle"></p>
         </div>
         <button class="modal-close" data-close-modal="modal-grade-reflection" aria-label="關閉">&times;</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="grade-ref-userid" value="" />
+        <div class="form-group">
+          <label>完整心得內容</label>
+          <div id="grade-ref-full-content" class="grade-ref-full-content"></div>
+        </div>
         <div class="form-group">
           <label for="grade-ref-score-input">心得總評分（0～100 分）</label>
           <input type="number" id="grade-ref-score-input" min="0" max="100" step="0.5" placeholder="例如：90" />
@@ -1100,6 +1104,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221i"></script>
+  <script src="./app.js?v=20261221j"></script>
 </body>
 </html>

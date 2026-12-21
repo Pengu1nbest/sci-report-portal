@@ -3296,3 +3296,188 @@ body.drawer-open {
   padding-top: 10px;
   border-top: 1px dashed var(--border-color);
 }
+
+/* ==================== 3-COLUMN REFLECTION CARDS & SITE-WIDE ANIMATIONS ==================== */
+.reflection-admin-list {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.reflection-item-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+
+.reflection-item-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+  border-color: var(--accent);
+}
+
+.reflection-item-preview {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 76px;
+  white-space: pre-wrap;
+}
+
+.reflection-card-comment-preview {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+}
+
+.grade-ref-full-content {
+  white-space: pre-wrap;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1024px) {
+  .reflection-admin-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .reflection-admin-list {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}
+
+/* Site-wide Tab & Section Entrance Animation */
+@keyframes tabPanelSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-panel.active,
+.admin-section.active {
+  animation: tabPanelSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth Interactive Hover Transitions Across All Tabs */
+.stat-item,
+.cloud-link-card,
+.admin-kpi-card {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.stat-item:hover,
+.cloud-link-card:hover,
+.admin-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+}
+
+.btn {
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Global Modal Scale + Fade + Smooth Backdrop Blur (Open & Close) */
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+@keyframes modalBackdropOut {
+  from {
+    opacity: 1;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  to {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes modalCardZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes modalCardZoomOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+}
+
+.modal-backdrop:not(.hidden) {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: modalBackdropIn 0.26s ease forwards;
+}
+
+.modal-backdrop:not(.hidden) .modal-card {
+  animation: modalCardZoomIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.modal-backdrop.is-closing {
+  animation: modalBackdropOut 0.22s ease forwards !important;
+  pointer-events: none;
+}
+
+.modal-backdrop.is-closing .modal-card {
+  animation: modalCardZoomOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+}
